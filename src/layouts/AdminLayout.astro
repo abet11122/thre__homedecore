@@ -1,6 +1,7 @@
 ---
 import '../styles/global.css';
 import '../styles/admin.css';
+import { Font } from 'astro:assets';
 import { SITE } from '../site';
 
 /*
@@ -25,6 +26,8 @@ const path = Astro.url.pathname;
     <title>{title} · Admin</title>
     <meta name="robots" content="noindex, nofollow" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <Font cssVariable="--font-display" />
+    <Font cssVariable="--font-body" preload />
   </head>
   <body class="admin">
     <a href="#main" class="sr-only focus:not-sr-only">Skip to content</a>

@@ -50,7 +50,7 @@ curl -X POST https://www.smallspaceorganizationidea.site/api/pins/ \
   -d '{
     "title": "Sage green kitchen with open oak shelves",
     "description": "A small kitchen in soft sage with brass pulls and two oak shelves that keep everyday dishes in reach.",
-    "content": "Why it works: the sage hides splashes ...\n\nHow to copy it: ...",
+    "content": "The sage hides splashes and ...\n\n![Open oak shelves with white plates](https://example.com/generated/shelves.png)\n\n## How to copy it\n\n1. Pick a grey-green.\n2. ...",
     "category": "kitchen",
     "tags": ["sage green", "open shelving", "small kitchen"],
     "image_url": "https://example.com/generated/abc.png",
@@ -71,8 +71,8 @@ Returns `201` with `{ "pin": {...}, "url": "https://…/pin/sage-green-kitchen-w
 | `description` | yes | 20–500 characters. Used as the meta description and in the feed. |
 | `category` | yes | One of: `living-room`, `bedroom`, `kitchen`, `bathroom`, `entryway`, `small-spaces`, `home-office`, `diy-decor`, `outdoor`, `seasonal`, `renter`, `laundry-mudroom`, `dorm-college`, `organization-storage` |
 | `image_url` *or* `image_base64` | one of them | `image_base64` may be a `data:image/png;base64,…` URL or raw base64. JPEG, PNG, WebP and AVIF. **Keep it under 3 MB:** Vercel rejects any request over 4.5 MB, and base64 adds a third. For bigger images use `image_url` with `rehost_image`, which handles up to 10 MB. |
-| `rehost_image` | no | `true` downloads `image_url` into Supabase Storage. **Use it for AI image links that expire.** |
-| `content` | no | Longer write-up shown on the pin page. Plain text; a blank line starts a new paragraph. |
+| `rehost_image` | no | `true` copies `image_url` **and every photo inside `content`** into Supabase Storage. **Use it for AI image links that expire.** If one photo can't be fetched, the whole pin is refused, so a post never goes live with a hole in it. |
+| `content` | no | The article on the pin page, with as many as 30 more photos. At most 20,000 characters. Format: see below. |
 | `image_alt` | no | Describe the picture for screen readers. Falls back to the title. |
 | `image_width`, `image_height` | no | Measured automatically. Only needed if the image host blocks servers. |
 | `tags` | no | Up to 20, lower-cased. |
@@ -83,6 +83,31 @@ Returns `201` with `{ "pin": {...}, "url": "https://…/pin/sage-green-kitchen-w
 | `source` | no | Free label, default `ai-agent`. |
 
 Unknown fields are rejected (`422`), so typos don't vanish silently.
+
+### Several photos in one post
+
+`image_url` is the cover: the photo in the feed, on Pinterest and at the top of the post. More photos go
+inside `content`, each on a line of its own:
+
+```
+Open shelves keep daily dishes in reach and make a narrow kitchen feel wider.
+
+![Two oak shelves with white plates](https://example.com/shelves.png)
+![Brass handle on a sage door](https://example.com/handle.png)
+
+## How to copy it
+
+1. Pick a grey-green, not a mint.
+2. Keep the shelves **30 cm deep** at most.
+
+See more [small kitchens](/category/kitchen/).
+```
+
+- `![what the photo shows](address)` is a photo. Photos directly after each other share a row.
+- `## ` starts a heading and `### ` a smaller one. `- ` or `1. ` starts a list item. `**bold**` and `[text](address)` work.
+- A blank line starts a new paragraph. Everything else, HTML included, is shown as plain text.
+- The server measures each photo and writes its size after the address: `(address "1000x1500")`. Leave that in when you send `content` back.
+- Text in the photo descriptions is not counted as article text (see the thin-content guard in section 4).
 
 ### Other endpoints
 
@@ -121,15 +146,16 @@ These are what decide whether pins rank and whether AdSense approves the site.
 |---|---|
 | `title` | 40–60 characters, so Google doesn't cut it off. Lead with the search phrase ("Sage green kitchen with open oak shelves", not "Gorgeous kitchen inspo!!"). Every title must be different. |
 | `description` | 120–160 characters. It becomes the Google snippet. Say what is in the picture and why it works. |
-| `content` | 150+ words, in 2–4 short paragraphs: why the look works, how to copy it, and what to watch out for. This is what makes a pin page worth indexing. |
+| `content` | 150+ words under 2–3 `## ` headings: why the look works, how to copy it, and what to watch out for. Add 2–5 photos that each show something new (a detail, another angle, a step). This is what makes a pin page worth indexing. |
 | `image_alt` | Describe what is actually in the image in one sentence. No keyword lists. |
 | `category` | The room the picture shows. Boards with many related pins rank better than scattered ones. |
 | `tags` | 3–6 real search phrases. |
 | images | Send `rehost_image: true` or upload with `/api/upload/`. Only images in Supabase Storage are resized for fast loading. External links are served full size and slow the feed down. Portrait 2:3 (1000×1500) suits Pinterest. |
 
 **Automatic thin-content guard:** a pin is `noindex` and left out of `/sitemap.xml` unless it
-has `content` of at least 150 characters **or** a description of at least 120 characters.
-The database computes this as the `indexable` column.
+has `content` with at least 150 characters of text **or** a description of at least 120 characters.
+Photos don't count as text. (`isLongEnough` in `src/lib/article.ts`. The `indexable` column the API
+returns uses the same limits but does count photo addresses, so it can say `true` for a post with only photos.)
 
 Avoid near-duplicates (the same room with a different colour word). Duplicate,
 template-like text was the main problem found in this site's earlier AdSense review. Fewer, better
@@ -157,12 +183,14 @@ Sign in at `https://www.smallspaceorganizationidea.site/admin/`.
   password signs every browser out.
 - **Posts:** everything on the site, including what the AI posted. Filter by category, published
   or draft, and search by word.
-- **New post:** photo, title, short description, category and article. The photo is shrunk in the
-  browser first, so phone photos work, and JPEG location data is removed.
+- **New post:** choose one photo or several at once. The first is the cover, the rest go into the
+  article, where you can add text and headings, move parts up and down, and swap the cover with
+  another photo. Photos are shrunk in the browser first, so phone photos work, and JPEG location
+  data is removed.
 - **If the database is not connected,** the panel says which Vercel value is wrong.
 
 Drafts are only visible in the panel. Public pages are cached, so a change can take 5 to 10 minutes
-to show. Deleting a post leaves its photo in Supabase Storage.
+to show. Deleting a post leaves its photos in Supabase Storage.
 
 The panel uses the same `/api/` endpoints as the agent. A signed-in browser is accepted in place of
 the API key, but only for requests that come from the site's own pages (`src/lib/admin.ts`).

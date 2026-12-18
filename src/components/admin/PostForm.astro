@@ -2,6 +2,7 @@
 import { CATEGORIES } from '../../site';
 import type { Pin } from '../../lib/pins';
 import { imageUrl } from '../../lib/images';
+import ArticleEditor from './ArticleEditor.astro';
 
 interface Props {
   /** The post being edited. Leave out for a new one. */
@@ -10,21 +11,29 @@ interface Props {
 
 const { pin } = Astro.props;
 const live = pin?.status === 'published';
+/** The saved cover, for when it changes places with a photo from the article. */
+const cover = pin && JSON.stringify({ url: pin.image_url, width: pin.image_width, height: pin.image_height });
 ---
 
 <noscript><p class="notice notice-problem">Turn on JavaScript to write and save posts.</p></noscript>
 
-<form id="post-form" class="post-form" data-id={pin?.id} data-live={live ? 'yes' : undefined} novalidate>
-  <div class="photo">
-    <input id="photo" type="file" accept="image/*" class="sr-only" aria-describedby="photo-error" />
+<form id="post-form" class="post-form" data-id={pin?.id} data-live={live ? 'yes' : undefined} data-cover={cover} novalidate>
+  <div class="cover">
+    <input id="photo" type="file" accept="image/*" multiple class="sr-only" aria-describedby="photo-error" />
     <label class="photo-drop" for="photo">
       <img id="photo-preview" src={pin ? imageUrl(pin.image_url, 640) : undefined} alt="" hidden={!pin} />
       <span class="photo-hint">
-        <strong id="photo-action">{pin ? 'Change photo' : 'Choose a photo'}</strong>
-        <span>or drop it here. Tall photos (2:3) look best.</span>
+        <strong id="photo-action">{pin ? 'Change cover photo' : 'Choose photos'}</strong>
+        <span id="photo-tip">{pin ? 'Tall photos (2:3) look best.' : 'Pick one or several. The first is the cover, the rest go in the article.'}</span>
       </span>
     </label>
     <p class="field-error" id="photo-error"></p>
+    <div class="field-row">
+      <label for="image_alt">What the cover shows</label>
+      <textarea id="image_alt" name="image_alt" class="input" rows="2" maxlength="300" aria-describedby="image_alt-help image_alt-error">{pin?.image_alt}</textarea>
+      <p class="help" id="image_alt-help">One sentence, for people who can’t see it and for image search.</p>
+      <p class="field-error" id="image_alt-error"></p>
+    </div>
   </div>
 
   <div class="fields">
@@ -52,20 +61,14 @@ const live = pin?.status === 'published';
     </div>
 
     <div class="field-row">
-      <label for="content">Article</label>
-      <textarea id="content" name="content" class="input" rows="14" maxlength="20000" aria-describedby="content-help content-error">{pin?.content}</textarea>
-      <p class="help" id="content-help"><span data-count="content"></span> Aim for 150 or more. Leave an empty line to start a new paragraph.</p>
+      <span class="label" id="content-label">Article</span>
+      <ArticleEditor content={pin?.content} />
+      <p class="help" id="content-help"><span data-count="content"></span> Aim for 150 or more. New parts go below the paragraph you were last in. Start a line with “- ” for a list, and put **two stars** around bold words.</p>
       <p class="field-error" id="content-error"></p>
     </div>
 
     <details class="more" open={Boolean(pin)}>
       <summary>More options</summary>
-      <div class="field-row">
-        <label for="image_alt">What the photo shows</label>
-        <input id="image_alt" name="image_alt" class="input" maxlength="300" value={pin?.image_alt} autocomplete="off" aria-describedby="image_alt-help image_alt-error" />
-        <p class="help" id="image_alt-help">One sentence, for people who can’t see it and for image search.</p>
-        <p class="field-error" id="image_alt-error"></p>
-      </div>
       <div class="field-row">
         <label for="tags">Tags</label>
         <input id="tags" name="tags" class="input" value={pin?.tags.join(', ')} placeholder="sage green, open shelving, small kitchen" autocomplete="off" aria-describedby="tags-help tags-error" />
@@ -111,72 +114,90 @@ const live = pin?.status === 'published';
 </form>
 
 <script>
+  import { articleEditor, onDropFiles, showPicture, type Picture } from './articleEditor';
+  import { articleText, countWords, isLongEnough, joinArticle } from '../../lib/article';
   import { preparePhoto, UNREADABLE } from '../../lib/photo';
 
-  type Field = 'title' | 'description' | 'category' | 'content' | 'image_alt' | 'tags' | 'link' | 'pinterest_url';
+  type Field = 'title' | 'description' | 'category' | 'image_alt' | 'tags' | 'link' | 'pinterest_url';
   const form = document.querySelector<HTMLFormElement>('#post-form')!;
   const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-  const value = (name: Field) => $<HTMLInputElement>(name).value.trim();
+  const input = (name: Field) => $<HTMLInputElement>(name);
+  const value = (name: Field) => input(name).value.trim();
   const status = $('form-status');
   const buttons = form.querySelectorAll<HTMLButtonElement>('.save-actions button');
   const { id, live } = form.dataset;
-
-  let photo: File | undefined;
-  /** Set once the chosen photo is stored, so a second try at saving doesn't upload it again. */
-  let stored: { url: string; width: number; height: number } | undefined;
+  const MAX_ARTICLE = 20000;
   let changed = false;
 
-  /* Photo ------------------------------------------------------------ */
+  /* Cover ------------------------------------------------------------- */
+
+  const preview = $<HTMLImageElement>('photo-preview');
+  /** Not set until a new one is chosen; the saved cover then stays as it is. */
+  let cover: Picture | undefined;
+
+  function setCover(picture: Picture) {
+    cover = picture;
+    showError('photo', '');
+    showPicture(preview, picture, () => {
+      preview.hidden = true;
+      showError('photo', UNREADABLE);
+    });
+    preview.hidden = false;
+    $('photo-action').textContent = 'Change cover photo';
+    $('photo-tip').textContent = 'Tall photos (2:3) look best.';
+  }
+
+  /** The first photo becomes the cover, the rest go into the article. */
+  function choosePhotos([first, ...rest]: File[]) {
+    if (!first) return;
+    changed = true;
+    setCover({ file: first });
+    article.addPhotos(rest);
+  }
 
   const picker = $<HTMLInputElement>('photo');
-  const preview = $<HTMLImageElement>('photo-preview');
-
-  function choosePhoto(file: File | undefined) {
-    if (!file) return;
-    photo = file;
-    stored = undefined;
-    changed = true;
-    showError('photo', '');
-    if (preview.src.startsWith('blob:')) URL.revokeObjectURL(preview.src);
-    preview.src = URL.createObjectURL(file);
-    preview.hidden = false;
-    $('photo-action').textContent = 'Change photo';
-  }
-  preview.addEventListener('error', () => {
-    if (!preview.src.startsWith('blob:')) return;
-    photo = undefined;
-    preview.hidden = true;
-    showError('photo', UNREADABLE);
+  picker.addEventListener('change', () => {
+    choosePhotos([...(picker.files ?? [])]);
+    picker.value = '';
   });
+  onDropFiles(form.querySelector<HTMLElement>('.photo-drop')!, choosePhotos);
 
-  picker.addEventListener('change', () => choosePhoto(picker.files?.[0]));
-  const drop = form.querySelector<HTMLElement>('.photo-drop')!;
-  for (const type of ['dragover', 'dragleave', 'drop'] as const) {
-    drop.addEventListener(type, (event) => {
-      event.preventDefault();
-      drop.classList.toggle('is-over', type === 'dragover');
-      if (type === 'drop') choosePhoto(event.dataTransfer?.files[0]);
-    });
-  }
+  /* Article ----------------------------------------------------------- */
+
+  const saved = form.dataset.cover ? (JSON.parse(form.dataset.cover) as Picture['stored']) : undefined;
+  const article = articleEditor($('content'), {
+    onError: showError,
+    onChange() {
+      changed = true;
+      refresh();
+    },
+    /** Swaps the two photos, so nothing is lost. */
+    onUseAsCover(picture, alt) {
+      const old = cover ?? (saved && { stored: saved });
+      const oldAlt = value('image_alt');
+      setCover(picture);
+      input('image_alt').value = alt;
+      return old && { picture: old, alt: oldAlt };
+    },
+  });
 
   /* Counters and the search note -------------------------------------- */
 
   function refresh() {
+    const content = joinArticle(article.read());
     form.querySelectorAll<HTMLElement>('[data-count]').forEach((el) => {
-      const name = el.dataset.count as Field;
-      const words = value(name).split(/\s+/).filter(Boolean).length;
-      el.textContent = name === 'content' ? `${words} words.` : `${value(name).length} characters.`;
+      const name = el.dataset.count as Field | 'content';
+      el.textContent = name === 'content' ? `${countWords(articleText(content))} words.` : `${value(name).length} characters.`;
     });
-    // Same rule as the `indexable` column in supabase/schema.sql.
-    const listed = value('content').length >= 150 || value('description').length >= 120;
-    $('google-note').textContent = listed
+    $('google-note').textContent = isLongEnough({ description: value('description'), content })
       ? 'Long enough for Google to list.'
       : 'Too short for Google to list. Write a longer article, or 120+ characters in the description.';
   }
   form.addEventListener('input', (event) => {
     changed = true;
     const field = event.target as HTMLElement;
-    if (field.hasAttribute('aria-invalid')) showError(field.id, '');
+    // A photo that can't be read isn't fixed by typing.
+    if (field.hasAttribute('aria-invalid') && !field.closest('.block')) showError(field.id, '');
     refresh();
   });
   refresh();
@@ -195,10 +216,12 @@ const live = pin?.status === 'published';
 
   function findErrors(): Map<string, string> {
     const errors = new Map<string, string>();
-    if (!photo && !id) errors.set('photo', 'Choose a photo.');
+    if (cover?.broken) errors.set('photo', UNREADABLE);
+    else if (!cover && !id) errors.set('photo', 'Choose a photo.');
     if (value('title').length < 3) errors.set('title', 'Write a title.');
     if (value('description').length < 20) errors.set('description', 'Write at least 20 characters.');
     if (!value('category')) errors.set('category', 'Choose a category.');
+    for (const photo of article.photos()) if (photo.picture.broken) errors.set(photo.id, UNREADABLE);
     const tags = readTags();
     if (tags.length > 20) errors.set('tags', 'Use 20 tags or fewer.');
     else if (tags.some((tag) => tag.length > 40)) {
@@ -253,12 +276,37 @@ const live = pin?.status === 'published';
     );
   }
 
-  async function uploadPhoto(file: File) {
-    const blob = await preparePhoto(file).catch((err: Error) => {
-      showErrors(new Map([['photo', err.message]]));
-      throw new SaveError(err.message);
-    });
-    return send(`/api/upload/?name=${encodeURIComponent(value('title'))}`, 'POST', blob, blob.type);
+  /** Store every new photo, three at a time. Ones that are stored already are skipped on a second try. */
+  async function uploadPhotos() {
+    const waiting = [...(cover ? [{ picture: cover, id: 'photo', alt: value('image_alt') }] : []), ...article.photos()]
+      .filter(({ picture }) => !picture.stored);
+    const total = waiting.length;
+    let done = 0;
+    let failed = false;
+    const report = () => (status.textContent = total === 1 ? 'Uploading photo…' : `Uploading photos: ${done} of ${total} done…`);
+
+    async function next(): Promise<void> {
+      const item = waiting.shift();
+      if (!item) return;
+      try {
+        const blob = await preparePhoto(item.picture.file!).catch((err: Error) => {
+          showErrors(new Map([[item.id, err.message]]));
+          throw new SaveError(err.message);
+        });
+        const name = encodeURIComponent(item.alt || value('title'));
+        const { url, width, height } = await send(`/api/upload/?name=${name}`, 'POST', blob, blob.type);
+        item.picture.stored = { url, width, height };
+      } catch (err) {
+        failed = true;
+        waiting.length = 0;
+        throw err;
+      }
+      done++;
+      if (!failed) report();
+      return next();
+    }
+    if (total > 0) report();
+    await Promise.all([next(), next(), next()]);
   }
 
   form.addEventListener('submit', async (event) => {
@@ -271,22 +319,28 @@ const live = pin?.status === 'published';
 
     buttons.forEach((button) => (button.disabled = true));
     try {
-      if (photo && !stored) {
-        status.textContent = 'Uploading photo…';
-        stored = await uploadPhoto(photo);
+      await uploadPhotos();
+      const content = joinArticle(article.read());
+      if (content.length > MAX_ARTICLE) {
+        showErrors(new Map([['content', `This article is too long. Cut about ${content.length - MAX_ARTICLE} characters.`]]));
+        throw new SaveError('Not saved. The article is too long.');
       }
       status.textContent = 'Saving…';
       const post = {
         title: value('title'),
         description: value('description'),
         category: value('category'),
-        content: value('content') || null,
+        content: content || null,
         image_alt: value('image_alt') || null,
         tags: readTags(),
         link: value('link') || null,
         pinterest_url: value('pinterest_url') || null,
         status: choice,
-        ...(stored && { image_url: stored.url, image_width: stored.width, image_height: stored.height }),
+        ...(cover?.stored && {
+          image_url: cover.stored.url,
+          image_width: cover.stored.width,
+          image_height: cover.stored.height,
+        }),
         ...(!id && { source: 'admin' }),
       };
       await send(id ? `/api/pins/${id}/` : '/api/pins/', id ? 'PATCH' : 'POST', JSON.stringify(post), 'application/json');

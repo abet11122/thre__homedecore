@@ -7,6 +7,7 @@ import { adminHeaders, checkPassword, endSession, hasSession, isSameOrigin, sign
 import { listPins, type Pin } from '../../lib/pins';
 import { connectionProblem } from '../../lib/supabase';
 import { imageUrl } from '../../lib/images';
+import { articlePhotos, isLongEnough } from '../../lib/article';
 import { pageNumber } from '../../lib/page';
 
 export const prerender = false;
@@ -126,15 +127,16 @@ const done = messages[params.get('done') ?? ''];
             <ul class="post-list" role="list">
               {posts.map((post) => (
                 <li>
-                  <img src={imageUrl(post.image_url, 320)} alt="" width="48" height="64" loading="lazy" />
+                  <img src={imageUrl(post.image_url, 320)} alt="" width="60" height="80" loading="lazy" />
                   <div>
                     <a class="post-title" href={`/admin/edit/${post.id}/`}>{post.title}</a>
                     <p class="post-meta">
                       <span class:list={['badge', { 'badge-draft': post.status === 'draft' }]}>{post.status === 'draft' ? 'Draft' : 'Published'}</span>
                       <span>{categoryName(post.category)}</span>
                       <span>{formatDateShort(new Date(post.published_at ?? post.created_at))}</span>
+                      {articlePhotos(post.content).length > 0 && <span>{articlePhotos(post.content).length + 1} photos</span>}
                       {post.source !== 'admin' && <span>Posted by AI</span>}
-                      {!post.indexable && <span class="post-thin">Too short for Google</span>}
+                      {!isLongEnough(post) && <span class="post-thin">Too short for Google</span>}
                     </p>
                   </div>
                   <div class="post-actions">
