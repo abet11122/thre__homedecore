@@ -1,88 +1,58 @@
 // @ts-check
-import { defineConfig } from 'astro/config';
-import sitemap from '@astrojs/sitemap';
-import { readdirSync, readFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
-import { SITE, CATEGORIES, NAV_MIN_POSTS } from './src/site.ts';
-import { policy, keptSourceIsPublic } from './src/lib/contentPolicy.mjs';
-import remarkPrivateNotes from './src/lib/remarkPrivateNotes.mjs';
-import { satteri } from '@astrojs/markdown-satteri';
-
-const postsDirectory = join(process.cwd(), 'src', 'content', 'posts');
-const postFiles = readdirSync(postsDirectory).filter((file) => file.endsWith('.md'));
-const publicPostSlugs = new Set(postFiles.filter(file => keptSourceIsPublic(basename(file, '.md'), readFileSync(join(postsDirectory, file), 'utf8'))).map(file => basename(file, '.md')));
-const approvedRedirects = Object.fromEntries(Object.entries(policy)
-  .filter(([, entry]) => entry.action === 'MERGE' && publicPostSlugs.has(entry.target))
-  .map(([slug, entry]) => [`/post/${slug}`, { destination: `/post/${entry.target}/`, status: 301 }]));
-const noindexPostPaths = new Set(
-  postFiles
-    .filter((file) => {
-      const source = readFileSync(join(postsDirectory, file), 'utf8');
-      const date = source.match(/^publishDate:\s*(\d{4}-\d{2}-\d{2})\s*$/m)?.[1];
-      return (
-        !publicPostSlugs.has(basename(file, '.md')) ||
-        /^noindex:\s*true\s*$/m.test(source) ||
-        !date ||
-        Date.parse(`${date}T00:00:00Z`) > Date.now()
-      );
-    })
-    .map((file) => `/post/${basename(file, '.md')}/`)
-);
-const publishedCategoryCounts = new Map();
-for (const file of postFiles) {
-  if (!publicPostSlugs.has(basename(file, '.md'))) continue;
-  const source = readFileSync(join(postsDirectory, file), 'utf8');
-  const date = source.match(/^publishDate:\s*(\d{4}-\d{2}-\d{2})\s*$/m)?.[1];
-  const category = source.match(/^category:\s*["']?([a-z-]+)["']?\s*$/m)?.[1];
-  if (!category || !date || /^noindex:\s*true\s*$/m.test(source)) continue;
-  if (Date.parse(`${date}T00:00:00Z`) > Date.now()) continue;
-  publishedCategoryCounts.set(category, (publishedCategoryCounts.get(category) ?? 0) + 1);
-}
-
-const noindexPaths = new Set([
-  '/404/',
-  '/404.html',
-  '/saved/',
-  '/search/',
-  '/tags/',
-  '/tag/diy-decor/',
-  '/tag/entryway/',
-  '/tag/seasonal/',
-  '/tag/small-spaces/',
-]);
+import { defineConfig, envField } from 'astro/config';
+import vercel from '@astrojs/vercel';
+import { SITE } from './src/site.ts';
 
 // https://astro.build/config
 export default defineConfig({
   // Overridable via SITE_URL env var (e.g. per-environment on Vercel);
   // otherwise falls back to the single source of truth in src/site.ts.
   site: process.env.SITE_URL || SITE.url,
-  output: 'static',
-  trailingSlash: 'always',
-  markdown: { processor: satteri({ mdastPlugins: [remarkPrivateNotes] }) },
-  integrations: [
-    sitemap({
-      filter: (page) => {
-        const path = new URL(page).pathname;
-        return (
-          !path.startsWith('/tag/') &&
-          !(path.startsWith('/category/') && (publishedCategoryCounts.get(path.split('/')[2]) ?? 0) < 2) &&
-          !noindexPaths.has(path) &&
-          !noindexPostPaths.has(path)
-        );
-      },
-    }),
-  ],
   /*
-    No redirects are declared here on purpose.
-
-    In `output: 'static'` Astro can only implement a redirect as an HTML page
-    carrying a meta refresh, which answers 200 — the reason every merged URL on
-    this site used to return a thin 200 instead of a 301. The real rules are
-    generated as vercel.json by scripts/prepare-publishing.mjs, which Vercel
-    applies before it looks at the filesystem. `approvedRedirects` above is kept
-    because the publishing script reports from the same policy data.
+    Static by default: the legal and about pages are prerendered. Pages that
+    read pins from Supabase (home, /pin/*, /category/*, search, feeds, the
+    sitemap) and the /api/* routes opt out with `export const prerender = false`
+    and run as Vercel functions, cached at the CDN for a few minutes.
   */
-  redirects: {},
+  output: 'static',
+  adapter: vercel({
+    // Lets src/lib/images.ts request resized pin images from /_vercel/image.
+    imagesConfig: {
+      sizes: [320, 480, 640, 960, 1280],
+      formats: ['image/avif', 'image/webp'],
+      remotePatterns: [{ protocol: 'https', hostname: '**.supabase.co' }],
+      minimumCacheTTL: 2678400,
+    },
+  }),
+  trailingSlash: 'always',
+  /*
+    Astro's origin check blocks cross-site form-encoded and body-less POST,
+    PATCH and DELETE requests. The only writes here are /api/* calls from the
+    AI agent, authenticated by a bearer token rather than cookies, so there is
+    no CSRF surface to protect and the check would only reject the agent.
+  */
+  security: { checkOrigin: false },
+  env: {
+    schema: {
+      SUPABASE_URL: envField.string({ context: 'server', access: 'secret', optional: true }),
+      SUPABASE_SERVICE_ROLE_KEY: envField.string({ context: 'server', access: 'secret', optional: true }),
+      /** Shared secret the AI agent sends as `Authorization: Bearer <key>`. */
+      PINS_API_KEY: envField.string({ context: 'server', access: 'secret', optional: true }),
+    },
+  },
+  /*
+    The old blog is gone. With the Vercel adapter these become real 301s in
+    Vercel's routing config (not meta-refresh pages), sending old Pinterest and
+    search traffic to the pin feed instead of a 404. Astro refuses a dynamic
+    source with a static destination, so /post/* and /tag/* are handled by
+    src/pages/post/[...slug].ts and src/pages/tag/[...slug].ts.
+  */
+  redirects: {
+    '/tags': { status: 301, destination: '/' },
+    '/saved': { status: 301, destination: '/' },
+    '/sitemap-index.xml': { status: 301, destination: '/sitemap.xml' },
+    '/sitemap-0.xml': { status: 301, destination: '/sitemap.xml' },
+  },
   build: {
     inlineStylesheets: 'auto',
   },

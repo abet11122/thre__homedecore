@@ -7,20 +7,14 @@
   },
   "scripts": {
     "dev": "astro dev",
-    "build": "node scripts/prepare-publishing.mjs && astro build",
-    "photos": "node scripts/process-photos.mjs",
-    "season": "node scripts/season-noindex.mjs",
-    "check:duplication": "node scripts/check-duplication.mjs",
-    "check:images": "node scripts/check-unique-images.mjs",
-    "seo:check": "node scripts/check-seo.mjs",
-    "seo:audit": "node scripts/seo-audit.mjs",
-    "check:seo": "npm run build && npm run seo:audit",
+    "build": "astro build",
     "preview": "astro preview",
     "astro": "astro"
   },
   "dependencies": {
     "@astrojs/rss": "^4.0.19",
-    "@astrojs/sitemap": "^3.7.3",
+    "@astrojs/vercel": "^12.0.2",
+    "@supabase/supabase-js": "^2.120.1",
     "astro": "^7.2.9"
   },
   "allowScripts": {
@@ -28,9 +22,10 @@
   },
   "devDependencies": {
     "@tailwindcss/typography": "^0.5.20",
-    "sharp": "^0.35.4",
+    "@types/node": "^22.20.8",
     "autoprefixer": "^10.5.4",
     "postcss": "^8.5.26",
+    "sharp": "^0.35.4",
     "tailwindcss": "^3.4.19"
   }
 }

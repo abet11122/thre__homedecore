@@ -1,0 +1,124 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import Breadcrumbs from '../../components/Breadcrumbs.astro';
+import PinGrid from '../../components/PinGrid.astro';
+import { categoryName, tagLabel, tagSlug, formatDate } from '../../site';
+import { getPinBySlug, relatedPins, paragraphs } from '../../lib/pins';
+import { cachePage } from '../../lib/page';
+import { imageUrl, imageSrcset } from '../../lib/images';
+
+export const prerender = false;
+
+const pin = await getPinBySlug(Astro.params.slug!);
+if (!pin) {
+  return new Response(null, { status: 404, statusText: 'Not found' });
+}
+
+const related = await relatedPins(pin);
+const body = paragraphs(pin.content);
+const published = pin.published_at ?? pin.created_at;
+const width = pin.image_width ?? 1000;
+const height = pin.image_height ?? 1500;
+cachePage(Astro, 600);
+---
+
+<Layout
+  title={pin.title}
+  description={pin.description}
+  image={pin.image_url}
+  imageAlt={pin.image_alt || pin.title}
+  imageWidth={pin.image_width ?? undefined}
+  imageHeight={pin.image_height ?? undefined}
+  type="article"
+  publishDate={published}
+  updatedDate={pin.updated_at}
+  section={categoryName(pin.category)}
+  keywords={pin.tags}
+  noindex={!pin.indexable}
+>
+  <div class="wrap pin-page">
+    <Breadcrumbs
+      items={[
+        { label: 'Home', href: '/' },
+        { label: categoryName(pin.category), href: `/category/${pin.category}/` },
+        { label: pin.title },
+      ]}
+    />
+
+    <article class="pin-detail">
+      <figure class="pin-detail-image" style={`aspect-ratio: ${width} / ${height}`}>
+        <img src={imageUrl(pin.image_url, 960)} srcset={imageSrcset(pin.image_url)} sizes="(min-width: 800px) 45vw, 100vw" alt={pin.image_alt || pin.title} width={width} height={height} loading="eager" fetchpriority="high" />
+      </figure>
+
+      <div class="pin-detail-copy">
+        <a class="eyebrow" href={`/category/${pin.category}/`}>{categoryName(pin.category)}</a>
+        <h1>{pin.title}</h1>
+        <p class="pin-detail-lede">{pin.description}</p>
+
+        <div class="pin-actions">
+          <button type="button" class="pin-save js-pin" data-media={pin.image_url} data-description={`${pin.title} — ${pin.description}`}>
+            Save to Pinterest
+          </button>
+          {pin.link && (
+            <a class="pin-visit" href={pin.link} rel="nofollow sponsored noopener" target="_blank">Visit ↗</a>
+          )}
+        </div>
+        {pin.link && <p class="pin-disclosure">This link may earn us a commission. <a href="/disclosure/">Disclosure</a></p>}
+
+        {body.length > 0 && <div class="pin-body">{body.map((p) => <p>{p}</p>)}</div>}
+
+        {pin.tags.length > 0 && (
+          <ul class="pin-tags" aria-label="Tags">
+            {pin.tags.map((t) => <li><a href={`/search/?q=${encodeURIComponent(t)}`} rel="nofollow">{tagLabel(tagSlug(t))}</a></li>)}
+          </ul>
+        )}
+
+        <p class="pin-date">Added <time datetime={published}>{formatDate(new Date(published))}</time></p>
+      </div>
+    </article>
+
+    {related.length > 0 && (
+      <section class="pin-related" aria-labelledby="related-title">
+        <h2 id="related-title">More {categoryName(pin.category).toLowerCase()} ideas</h2>
+        <PinGrid pins={related} />
+      </section>
+    )}
+  </div>
+</Layout>
+
+<style>
+  .pin-page { padding-block: 24px 40px; }
+  .pin-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; margin-top: 24px; align-items: start; }
+  .pin-detail-image { margin: 0; overflow: hidden; border-radius: 20px; background: #ece6dc; max-height: 85vh; }
+  .pin-detail-image img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .pin-detail-copy h1 { margin-top: 10px; font-family: 'Playfair Display', Georgia, serif; font-size: clamp(28px, 4vw, 44px); line-height: 1.15; letter-spacing: -.02em; color: #303a2e; }
+  .pin-detail-lede { margin-top: 16px; font-size: 18px; line-height: 1.7; color: #4d5346; }
+  .pin-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+  .pin-save, .pin-visit { min-height: 48px; display: inline-flex; align-items: center; padding: 0 22px; border-radius: 999px; font-size: 14px; font-weight: 600; }
+  .pin-save { background: #e60023; color: #fff; }
+  .pin-save:hover { background: #c8001e; }
+  .pin-visit { border: 1px solid #d7cdbf; color: #344b3c; }
+  .pin-visit:hover { background: #e7e7dc; }
+  .pin-disclosure { margin-top: 10px; font-size: 12px; color: #7c816f; }
+  .pin-disclosure a { text-decoration: underline; }
+  .pin-body { margin-top: 28px; font-size: 16px; line-height: 1.85; color: #3f4539; }
+  .pin-body p + p { margin-top: 1em; }
+  .pin-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px; }
+  .pin-tags a { display: inline-flex; min-height: 36px; align-items: center; padding: 0 12px; border-radius: 999px; background: #eeefe5; font-size: 13px; color: #3a4135; }
+  .pin-date { margin-top: 24px; font-size: 13px; color: #7c816f; }
+  .pin-related { margin-top: 64px; }
+  .pin-related h2 { margin-bottom: 24px; font-family: 'Playfair Display', Georgia, serif; font-size: 28px; color: #303a2e; }
+  @media (max-width: 800px) { .pin-detail { grid-template-columns: 1fr; gap: 24px; } }
+</style>
+
+<script is:inline>
+  document.querySelectorAll('.js-pin').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var url =
+        'https://pinterest.com/pin/create/button/?url=' + encodeURIComponent(window.location.href) +
+        '&media=' + encodeURIComponent(btn.dataset.media) +
+        '&description=' + encodeURIComponent(btn.dataset.description);
+      window.open(url, 'pinterest', 'width=750,height=600,noopener');
+    });
+  });
+</script>

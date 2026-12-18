@@ -2,25 +2,21 @@
 import PageLayout from '../layouts/PageLayout.astro';
 import { SITE } from '../site';
 ---
-<PageLayout title="About" eyebrow="About this site" description="What this site covers, how its seasonal decorating guides are written and edited, what the photographs show, and how corrections are handled." lede="Seasonal decorating guides, with clear limits on what they claim.">
-  <p>{SITE.name} publishes guides to seasonal decorating and cozy styling: porches and front doors, tables and centrepieces, mantels and windows, seasonal crafts, and the colour, lighting and textiles that go with each time of year. It is written and published by <a href={'/author/' + SITE.authorSlug + '/'}>{SITE.author}</a>.</p>
-  <p>That is a real name rather than a house byline, but it is not a claim of professional qualification. These are guides written for people decorating their own homes, not the record of a designer's practice, and nothing here should be read as a trade credential.</p>
+<PageLayout title="About" eyebrow="About this site" description={`What ${SITE.name} publishes, how its home decor ideas are made, what the images show, and how corrections are handled.`} lede="Home decor ideas worth saving, with clear limits on what they claim.">
+  <p>{SITE.name} publishes home decor ideas: living rooms, bedrooms, kitchens, bathrooms, entryways and small spaces. Each idea is a single image with a short explanation of what makes the look work and how to copy it in your own home. The site is published by <a href={'/author/' + SITE.authorSlug + '/'}>{SITE.author}</a>.</p>
+  <p>That is a real name rather than a house byline, but it is not a claim of professional qualification. The ideas are general inspiration for people decorating their own homes, not the record of a designer's practice.</p>
 
-  <h2>What you will not find here</h2>
-  <p>Storage systems, decluttering routines and small-space floor plans are deliberately out of scope. Guides that belonged to that subject were withdrawn in October 2026 rather than kept as thin variations of someone else's. What remains is about how a room looks and feels through the seasons.</p>
+  <h2>How the ideas are made</h2>
+  <p>Ideas on this site are prepared with the help of AI tools, which draft the descriptions and may create the images. They are published as inspiration, not as reports of rooms that were built, products that were bought, or projects that were tested. Nothing here is presented as first-hand experience, a review or a quotation unless it says where it comes from.</p>
+  <p>The date on each idea is the date it was added. Ideas that turn out to be inaccurate or unhelpful are corrected or removed.</p>
 
-  <h2>How a guide is written</h2>
-  <p>Each guide is written for a single question and edited to answer it in the opening lines, before any background. Where a measurement, spacing, quantity or timing is given, it is there because it changes the result — a wreath diameter against a door width, the number of stems that fills a bowl, the height a mantel garland needs to clear a firebox. Guides are structured around their own subject rather than a shared template, so two articles on this site should not read like the same article with different nouns.</p>
-  <p>A first-hand project, price, review or quotation needs a traceable source before it is presented as one. Invented personal experience and invented qualifications are not supplied here. Earlier in this site's history a large batch of drafts was generated in bulk; those drafts are held back unpublished rather than shown to readers, and the published guides have been rewritten.</p>
-  <p>Publication dates are the dates stored with each guide. Where a guide has been rewritten, an updated date is shown alongside the original.</p>
+  <h2>What the images show</h2>
+  <p>Images are illustrations. Some are generated with AI and some are licensed stock photographs. An AI-generated image does not show a real room, and details such as proportions, fittings or materials may not exist in a real product. Check real dimensions and product listings before you buy anything.</p>
 
-  <h2>What the photographs show</h2>
-  <p>The current guides use stock photographs for illustration. A stock photograph does not show work completed by this publication, and it may convey a general atmosphere rather than every detail of the arrangement described in the text. Hosting a copy on this site does not make it an original photograph. Source and licence links accompany photo credits where they are available.</p>
-
-  <h2>Using a guide in your own home</h2>
-  <p>Measure the door, the shelf, the table or the wall before buying anything, and check the product's own dimensions rather than trusting a photograph. Fixings, lease terms, climates and budgets vary. Follow the manufacturer's instructions and load limits, use battery lights where a real flame would be unwise, and ask a qualified installer when the wall construction or fixing method is uncertain.</p>
+  <h2>Using an idea in your own home</h2>
+  <p>Measure the wall, shelf, table or floor before buying, and check the product's own dimensions rather than trusting a picture. Fixings, lease terms, climates and budgets vary. Follow the manufacturer's instructions and load limits, and ask a qualified installer when the wall construction or fixing method is uncertain.</p>
 
   <h2>Funding and corrections</h2>
-  <p>This site carries advertising through Google AdSense, and some product links earn a commission, with a disclosure shown near those recommendations. No advertiser pays for coverage and no mention is for sale. The <a href="/disclosure/">disclosure</a> and <a href="/privacy-policy/">privacy policy</a> set out the detail, including the cookies advertising sets and how to opt out of personalised ads.</p>
-  <p>Send a correction, an ownership question or an image-credit concern through the <a href="/contact/">contact page</a>, including the relevant address and anything that helps explain the issue. Corrections are dealt with before anything else.</p>
+  <p>This site carries advertising through Google AdSense, and some "Visit" links on ideas may earn a commission. No advertiser pays for coverage and no mention is for sale. The <a href="/disclosure/">disclosure</a> and <a href="/privacy-policy/">privacy policy</a> set out the detail, including the cookies advertising sets and how to opt out of personalised ads.</p>
+  <p>Send a correction, an ownership question or an image concern through the <a href="/contact/">contact page</a>, with the address of the idea. Corrections are dealt with before anything else.</p>
 </PageLayout>

@@ -5,18 +5,18 @@
 
 export const SITE = {
   name: 'Small Cozy Home',
-  tagline: 'Seasonal decorating and cozy styling',
+  tagline: 'Cozy home decor ideas worth saving',
   description:
-    'Seasonal decorating guides for real homes — porches and front doors, tables and centrepieces, mantels and windows, and the colour, light and textiles that suit each time of year.',
+    'Home decor ideas for real rooms — living rooms, bedrooms, kitchens, bathrooms and small spaces — with notes on why each look works and how to copy it.',
   // Interim: swap for your real domain once purchased — this is the only
   // place it needs to change (astro.config.mjs reads it from here).
   url: 'https://www.smallspaceorganizationidea.site',
   /** Public AdSense publisher ID; keep public/ads.txt in sync when changing it. */
   adsenseClientId: 'ca-pub-8497285724891966',
   author: 'Mubashar Shahzad',
-  authorRole: 'Writer and publisher',
+  authorRole: 'Publisher',
   authorBio:
-    'Mubashar Shahzad writes and publishes Small Cozy Home, a collection of seasonal decorating guides covering porches, tables, mantels and the colour and light that suit each time of year. The guides are written as general references rather than records of professional practice, and no training or trade qualification is claimed. Photographs are stock images unless a guide says otherwise.',
+    'Mubashar Shahzad publishes Small Cozy Home, a collection of home decor ideas for living rooms, bedrooms, kitchens and small spaces. Ideas are prepared with the help of AI tools and are general inspiration rather than professional design advice; no training or trade qualification is claimed. Images are illustrations and may be AI-generated or licensed stock.',
   authorAvatar:
     '/favicon.svg',
   pinterest: '',

@@ -2,9 +2,8 @@
 import '../styles/global.css';
 import '../styles/editorial.css';
 import SiteHeader from '../components/SiteHeader.astro';
-import { SITE, CATEGORIES, NAV_MIN_POSTS, serializeJsonLd } from '../site';
+import { SITE, CATEGORIES, PRIMARY_CATEGORIES, serializeJsonLd } from '../site';
 import { articleImage } from '../lib/articleImages';
-import { getPublishedPosts } from '../lib/posts';
 import { localImageSource } from '../lib/stockImages';
 
 interface Props {
@@ -16,6 +15,11 @@ interface Props {
   imageWide?: string;
   /** Human-readable description of the social preview image. */
   imageAlt?: string;
+  /** Pixel size of `image`, when known (pins from the database). */
+  imageWidth?: number;
+  imageHeight?: number;
+  /** Override the canonical path, e.g. to keep ?page=2 on paginated listings. */
+  canonicalPath?: string;
   type?: 'website' | 'article';
   publishDate?: string;
   updatedDate?: string;
@@ -38,6 +42,9 @@ const {
   image,
   imageWide,
   imageAlt,
+  imageWidth,
+  imageHeight,
+  canonicalPath: canonicalOverride,
   type = 'website',
   publishDate,
   updatedDate,
@@ -59,7 +66,7 @@ const metaDescription = cleanDescription.length > 160
 const origin = (Astro.site ?? new URL(SITE.url)).origin;
 const pathname = Astro.url.pathname === '/404/' ? '/404.html' : Astro.url.pathname.replace(/\/index\.html$/, '/');
 const canonicalPath = pathname.endsWith('/') || /\.[^/]+$/.test(pathname) ? pathname : `${pathname}/`;
-const canonical = new URL(canonicalPath, Astro.site ?? SITE.url).href;
+const canonical = new URL(canonicalOverride ?? canonicalPath, Astro.site ?? SITE.url).href;
 
 const abs = (path: string) => new URL(path, origin).href;
 
@@ -76,8 +83,8 @@ const ogSource = image || imageWide || DEFAULT_PHOTO;
 const ogImage = photo(ogSource, image ? 1000 : 1200, image ? 1500 : 630);
 const ogIsPin = Boolean(image);
 const localOg = articleImage(localImageSource(ogSource));
-const ogW = localOg?.width ?? (ogSource.startsWith('photo-') ? (ogIsPin ? 1000 : 1200) : undefined);
-const ogH = localOg?.height ?? (ogSource.startsWith('photo-') ? (ogIsPin ? 1500 : 630) : undefined);
+const ogW = localOg?.width ?? (image ? imageWidth : undefined) ?? (ogSource.startsWith('photo-') ? (ogIsPin ? 1000 : 1200) : undefined);
+const ogH = localOg?.height ?? (image ? imageHeight : undefined) ?? (ogSource.startsWith('photo-') ? (ogIsPin ? 1500 : 630) : undefined);
 
 // Twitter cards crop to 1.91:1, so a tall pin would be sliced through the
 // middle. Feed the horizontal hero there instead when we have one.
@@ -96,10 +103,9 @@ const pathSlug = Astro.url.pathname.split('/').filter(Boolean)[0] === 'category'
   : undefined;
 const currentCategory =
   pathSlug ?? (section ? CATEGORIES.find((c) => c.name === section)?.slug : undefined);
-const publishedPosts = await getPublishedPosts();
-const activeCategories = CATEGORIES.filter(
-  c => publishedPosts.filter(post => post.data.category === c.slug).length >= NAV_MIN_POSTS
-);
+// Pins live in the database, so the footer lists the primary boards rather
+// than querying on every page (most pages here are prerendered).
+const activeCategories = PRIMARY_CATEGORIES;
 
 /* ------------------------------------------------------------------
    Structured data
@@ -216,7 +222,8 @@ const jsonLd = { '@context': 'https://schema.org', '@graph': graph };
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{pageTitle}</title>
     <meta name="description" content={metaDescription} />
-    <link rel="canonical" href={canonical} />
+    {/* A page kept out of search has no canonical: the two signals contradict each other. */}
+    {!noindex && <link rel="canonical" href={canonical} />}
     <meta
       name="robots"
       content={noindex
@@ -228,8 +235,8 @@ const jsonLd = { '@context': 'https://schema.org', '@graph': graph };
     <meta name="generator" content={Astro.generator} />
 
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="sitemap" href="/sitemap-index.xml" />
-    <link rel="alternate" type="application/rss+xml" title={`${SITE.name} — latest stories`} href="/rss.xml" />
+    <link rel="sitemap" href="/sitemap.xml" />
+    <link rel="alternate" type="application/rss+xml" title={`${SITE.name} — latest ideas`} href="/rss.xml" />
 
     {/* Open Graph — og:image is the vertical 2:3 pin on post pages */}
     <meta property="og:type" content={type} />
@@ -328,7 +335,6 @@ const jsonLd = { '@context': 'https://schema.org', '@graph': graph };
             <p class="eyebrow-muted text-paper/50">Site</p>
             <ul class="mt-4 space-y-2.5">
               <li><a href="/" class="text-sm text-paper/65 hover:text-clay-soft">Home</a></li>
-              <li><a href="/tags/" class="text-sm text-paper/65 hover:text-clay-soft">Topics</a></li>
               <li><a href="/about/" class="text-sm text-paper/65 hover:text-clay-soft">About</a></li>
               <li>
                   <a href={`/author/${SITE.authorSlug}/`} class="text-sm text-paper/65 hover:text-clay-soft">

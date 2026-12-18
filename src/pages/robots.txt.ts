@@ -13,10 +13,11 @@ const agents = [
 
 export const GET: APIRoute = ({ site }) => {
   const origin = site ?? new URL(SITE.url);
-  const sitemap = new URL('/sitemap-index.xml', origin).href;
+  const sitemap = new URL('/sitemap.xml', origin).href;
   const rules = [
     'User-agent: *',
     'Allow: /',
+    'Disallow: /api/',
     '',
     ...agents.flatMap((agent) => [`User-agent: ${agent}`, 'Allow: /', '']),
     `Sitemap: ${sitemap}`,

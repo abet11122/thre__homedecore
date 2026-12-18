@@ -28,3 +28,4 @@ pnpm-debug.log*
 # your own photo originals — processed copies land in public/images/posts/
 photos-inbox/*
 !photos-inbox/README.md
+.vercel/

@@ -1,10 +1,10 @@
 ---
 import Layout from '../layouts/Layout.astro';
-import PostCard from '../components/PostCard.astro';
-import SectionHead from '../components/SectionHead.astro';
-import { getPublishedPosts } from '../lib/posts';
 
-const posts = (await getPublishedPosts()).slice(0, 3);
+// Rendered on the server on purpose. As a static page, a missing pin would make
+// the function fetch /404.html from itself, which fails on Vercel (Astro falls
+// back to https://localhost) and leaves the visitor with a blank page.
+export const prerender = false;
 ---
 
 <Layout title="Page not found" description="That page does not exist." noindex>
@@ -12,21 +12,11 @@ const posts = (await getPublishedPosts()).slice(0, 3);
     <p class="font-display text-[5rem] leading-none text-clay sm:text-[7rem]">404</p>
     <h1 class="mt-6 font-display text-display-3 text-ink">We could not find that page.</h1>
     <p class="mx-auto mt-4 max-w-md leading-relaxed text-ink-60">
-      The link may be old, or the story may have moved. Try the search, or start with something
-      recent below.
+      The link may be old, or the idea may have been removed. Try a search, or start from the latest ideas.
     </p>
     <div class="mt-8 flex flex-wrap justify-center gap-3">
       <a href="/" class="btn btn-primary">Back to home</a>
-      <a href="/search/" class="btn btn-outline">Search the archive</a>
+      <a href="/search/" class="btn btn-outline">Search ideas</a>
     </div>
   </section>
-
-  {posts.length > 0 && (
-    <section class="wrap" aria-labelledby="recent-heading">
-      <SectionHead id="recent-heading" kicker="Try these" title="Recently published" />
-      <div class="mt-12 grid gap-x-7 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
-        {posts.map((post) => <PostCard post={post} />)}
-      </div>
-    </section>
-  )}
 </Layout>

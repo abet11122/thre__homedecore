@@ -1,10 +1,8 @@
 ---
-import { SITE, CATEGORIES, NAV_MIN_POSTS } from '../site';
-import { getPublishedPosts } from '../lib/posts';
+import { SITE, PRIMARY_CATEGORIES } from '../site';
 const { currentCategory } = Astro.props;
-const published = await getPublishedPosts();
-const categories = CATEGORIES.filter(c => published.filter(post => post.data.category === c.slug).length >= NAV_MIN_POSTS);
-const isArticle = Astro.url.pathname.startsWith('/post/');
+const categories = PRIMARY_CATEGORIES;
+const isArticle = Astro.url.pathname.startsWith('/pin/');
 ---
 
 <header class:list={['masthead site-masthead', { 'reading-masthead': isArticle }]}>
@@ -33,7 +31,7 @@ const isArticle = Astro.url.pathname.startsWith('/post/');
             ))}
           </div>
           <div class="mobile-menu-footer">
-            <a href="/tags/">Explore all topics <span aria-hidden="true">&nearr;</span></a>
+            <a href="/search/">Search all ideas <span aria-hidden="true">&nearr;</span></a>
             <a href="/about/">About {SITE.name} <span aria-hidden="true">&nearr;</span></a>
           </div>
         </nav>
@@ -46,10 +44,6 @@ const isArticle = Astro.url.pathname.startsWith('/post/');
     <div class="masthead-actions">
       <a href="/search/" class="mobile-search" aria-label="Search ideas">
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
-      </a>
-      <a href="/saved/" class="header-saved" aria-label="Your saved ideas" aria-current={Astro.url.pathname === '/saved/' ? 'page' : undefined}>
-        <svg width="17" height="19" viewBox="0 0 20 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M4 3h12v18l-6-4-6 4z"/></svg>
-        <span>Saved ideas</span>
       </a>
     </div>
   </div>
@@ -111,7 +105,7 @@ const isArticle = Astro.url.pathname.startsWith('/post/');
   }
 
   @media (max-width: 600px) {
-    .masthead-top { height: 74px; padding-inline: 12px; grid-template-columns: 44px minmax(0, 1fr) 88px; gap: 0; }
+    .masthead-top { height: 74px; padding-inline: 12px; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 0; }
     .wordmark > span { font-size: clamp(20px, 5.8vw, 28px); }
     .wordmark small { font-size: 7px; letter-spacing: .035em; white-space: nowrap; }
     .mobile-room-panel { max-height: calc(100dvh - 77px); padding: 25px 22px max(26px, env(safe-area-inset-bottom)); }

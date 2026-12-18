@@ -1,0 +1,29 @@
+---
+import PinCard from './PinCard.astro';
+import type { Pin } from '../lib/pins';
+
+interface Props {
+  pins: Pin[];
+  /** Load the first few images eagerly when the grid is above the fold. */
+  eagerCount?: number;
+  empty?: string;
+}
+
+const { pins, eagerCount = 0, empty = 'No pins here yet. Check back soon.' } = Astro.props;
+---
+
+{pins.length > 0 ? (
+  <div class="pin-grid">
+    {pins.map((pin, i) => <PinCard pin={pin} eager={i < eagerCount} />)}
+  </div>
+) : (
+  <p class="pin-grid-empty">{empty}</p>
+)}
+
+<style>
+  /* Rows, not CSS columns: newest pins read left to right across the top, and the
+     images loaded eagerly are the ones actually on screen first. */
+  .pin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); column-gap: 22px; align-items: start; }
+  @media (max-width: 600px) { .pin-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 14px; } }
+  .pin-grid-empty { padding: 80px 0; text-align: center; color: #686052; font-size: 16px; }
+</style>

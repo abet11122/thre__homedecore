@@ -1,31 +1,33 @@
 import rss from '@astrojs/rss';
-import { SITE, categoryName } from '../site';
 import type { APIContext } from 'astro';
-import { getIndexablePosts } from '../lib/posts';
+import { SITE, categoryName } from '../site';
+import { listPins } from '../lib/pins';
 
-/**
- * Full-archive feed at /rss.xml.
- *
- * Feeds are still how aggregators, Pinterest's auto-publish and most
- * newsletter tools discover new posts, and the <link rel="alternate"> in
- * every page head points here.
- */
+export const prerender = false;
+
+/** Latest 100 pins at /rss.xml. Pinterest's RSS auto-publish can read this feed. */
 export async function GET(context: APIContext) {
-  const posts = await getIndexablePosts();
-
-  return rss({
+  const { pins } = await listPins({ limit: 100 });
+  const response = await rss({
     title: `${SITE.name} — ${SITE.tagline}`,
     description: SITE.description,
     site: context.site ?? SITE.url,
-    items: posts.map((post) => ({
-      title: post.data.title,
-      description: post.data.description,
-      pubDate: post.data.publishDate,
-      link: `/post/${post.id}/`,
-      categories: [categoryName(post.data.category), ...(post.data.tags ?? [])],
+    items: pins.map((pin) => ({
+      title: pin.title,
+      description: pin.description,
+      pubDate: new Date(pin.published_at ?? pin.created_at),
+      link: `/pin/${pin.slug}/`,
+      categories: [categoryName(pin.category), ...pin.tags],
       author: SITE.author,
+      enclosure: { url: pin.image_url, length: 0, type: guessMime(pin.image_url) },
     })),
-    customData: `<language>${SITE.lang}-us</language>
-<copyright>© ${new Date().getFullYear()} ${SITE.name}</copyright>`,
+    customData: `<language>${SITE.lang}-us</language>`,
   });
+  response.headers.set('Cache-Control', 'public, max-age=0, s-maxage=600');
+  return response;
+}
+
+function guessMime(url: string): string {
+  const ext = new URL(url).pathname.split('.').pop()?.toLowerCase();
+  return ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : ext === 'avif' ? 'image/avif' : 'image/jpeg';
 }
