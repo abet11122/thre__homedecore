@@ -82,7 +82,8 @@ export function joinArticle(segments: Segment[]): string {
 ------------------------------------------------------------------- */
 
 export type Block =
-  | { type: 'heading'; level: 2 | 3; text: string }
+  /** `number` is set for "Idea 3: …" and the like, and is then left out of the text. */
+  | { type: 'heading'; level: 2 | 3; text: string; number?: string }
   | { type: 'paragraph'; text: string }
   | { type: 'list'; ordered: boolean; items: string[] }
   /** One photo, or several that were placed next to each other. */
@@ -99,8 +100,52 @@ export function articleBlocks(content: string | null | undefined): Block[] {
       else blocks.push({ type: 'photos', photos: [segment.photo] });
     }
   }
-  return blocks;
+  return findTitles(blocks);
 }
+
+/** "Idea 3: …", "Step 2 - …", "Tip #4. …" */
+const LABELLED = /^(?:idea|step|tip|way|trick|hack|rule|reason|mistake)\s+#?(\d{1,3})\s*[:.)–—-]\s*(.+)$/i;
+const NUMBERED_HEADING = /^#?(\d{1,3})\s*[:.)]\s+(.+)$/;
+const MAX_TITLE = 90;
+
+/**
+ * Many articles arrive as plain text, pasted or written by an AI, with titles
+ * that are only short lines. Show the ones that are clearly titles as headings.
+ */
+function findTitles(blocks: Block[]): Block[] {
+  const found = blocks.flatMap((block, i): Block[] => {
+    if (block.type === 'heading') {
+      const [, number, text] = LABELLED.exec(block.text) ?? NUMBERED_HEADING.exec(block.text) ?? [];
+      return [number ? { ...block, number, text } : block];
+    }
+    if (block.type !== 'paragraph') return [block];
+
+    // "**Idea 3: Title.** Text" is written as often as "Idea 3: Title. Text".
+    const [, number, rest] = LABELLED.exec(block.text.replace(/^\*\*(.+?)\*\*/, '$1')) ?? [];
+    const [, title, text] = /^(.+?[.:!?])(?:\s+(.+))?$/.exec(rest ?? '') ?? [, rest];
+    if (number && title && title.length <= MAX_TITLE) {
+      return [
+        { type: 'heading', level: 3, number, text: title.replace(/[.:]$/, '') },
+        ...(text ? [{ type: 'paragraph' as const, text }] : []),
+      ];
+    }
+
+    const line = block.text.replace(/^\*\*(.+)\*\*$/, '$1');
+    return isTitle(line) && introduces(blocks[i + 1]) ? [{ type: 'heading', level: 2, text: line }] : [block];
+  });
+
+  // The page title is level 1, so the first heading must be level 2.
+  const first = found.findIndex((b) => b.type === 'heading' && b.level === 2);
+  return found.map((b, i) => (b.type === 'heading' && (first < 0 || i < first) ? { ...b, level: 2 } : b));
+}
+
+/** A short line that starts like a title and doesn't end like a sentence. */
+const isTitle = (line: string) =>
+  line.length >= 4 && line.length <= MAX_TITLE && /^[\p{Lu}\d]/u.test(line) && /[\p{L}\d)?’'"”]$/u.test(line) && !/\*\*|\]\(/.test(line);
+
+/** Text worth a title. Several short lines in a row are a list, not titles. */
+const introduces = (next: Block | undefined) =>
+  next !== undefined && next.type !== 'heading' && (next.type !== 'paragraph' || next.text.length > MAX_TITLE);
 
 function textBlocks(text: string): Block[] {
   const blocks: Block[] = [];

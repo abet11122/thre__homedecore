@@ -1,0 +1,64 @@
+---
+/*
+  The sections of a long article. On a phone it is a closed list above the
+  article; on a wide screen it stays in view beside it.
+*/
+interface Props {
+  items: { id: string; text: string }[];
+  /** The photo that "Save to Pinterest" saves. */
+  cover: string;
+}
+
+const { items, cover } = Astro.props;
+---
+
+<nav class="toc" aria-label="In this post">
+  <details data-contents>
+    <summary>In this post<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></summary>
+    <ol>
+      {items.map((item) => <li><a href={`#${item.id}`}>{item.text}</a></li>)}
+    </ol>
+  </details>
+  <button type="button" class="toc-save" data-save={cover}>Save this post to Pinterest</button>
+</nav>
+{/* Right here, so a wide screen never shows it closed first. */}
+<script is:inline>document.querySelector('[data-contents]').open = matchMedia('(min-width: 900px)').matches;</script>
+
+<style>
+  .toc { border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
+  summary { display: flex; min-height: 52px; align-items: center; justify-content: space-between; padding: 0 16px; cursor: pointer; font-weight: 600; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary svg { transition: transform 260ms var(--out); }
+  [open] summary svg { transform: rotate(180deg); }
+  ol { padding: 0 16px 12px; }
+  a { display: block; padding: 9px 0; color: var(--ink); font-size: 16px; line-height: 1.35; }
+  a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+  .toc-save { display: none; }
+
+  @media (min-width: 900px) {
+    .toc { position: sticky; top: 92px; max-height: calc(100vh - 116px); overflow-y: auto; border: 0; }
+    summary { min-height: 40px; padding: 0; pointer-events: none; font-size: 17px; }
+    summary svg { display: none; }
+    ol { padding: 0; border-top: 1px solid var(--line); }
+    li { border-bottom: 1px solid var(--line); }
+    a { position: relative; padding: 10px 0; color: var(--muted); font-size: 15px; transition: color 200ms, padding 260ms var(--out); }
+    a::before { content: ''; position: absolute; top: 50%; left: 0; width: 11px; height: 11px; border-radius: 2px; background: var(--wall); transform: translateY(-50%) scale(0); transition: transform 260ms var(--out); }
+    a:hover { color: var(--ink); }
+    a[aria-current] { padding-left: 22px; color: var(--ink); font-weight: 600; }
+    a[aria-current]::before { transform: translateY(-50%); }
+    .toc-save { display: block; min-height: 44px; margin-top: 12px; font-size: 15px; font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; }
+    .toc-save:hover { text-decoration-thickness: 2px; }
+  }
+</style>
+
+<script>
+  // Mark the section being read: the last heading above the upper third of the screen.
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('.toc a')];
+  const headings = links.map((link) => document.getElementById(link.hash.slice(1))!);
+  const mark = () => {
+    const at = headings.findLastIndex((heading) => heading.getBoundingClientRect().top < innerHeight / 3);
+    links.forEach((link, i) => (i === at ? link.setAttribute('aria-current', 'true') : link.removeAttribute('aria-current')));
+  };
+  const watcher = new IntersectionObserver(mark, { rootMargin: '0px 0px -66% 0px' });
+  headings.forEach((heading) => watcher.observe(heading));
+</script>

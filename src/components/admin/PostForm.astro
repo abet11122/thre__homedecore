@@ -63,7 +63,7 @@ const cover = pin && JSON.stringify({ url: pin.image_url, width: pin.image_width
     <div class="field-row">
       <span class="label" id="content-label">Article</span>
       <ArticleEditor content={pin?.content} />
-      <p class="help" id="content-help"><span data-count="content"></span> Aim for 150 or more. New parts go below the paragraph you were last in. Start a line with “- ” for a list, and put **two stars** around bold words.</p>
+      <p class="help" id="content-help"><span data-count="content"></span> Aim for 150 or more. New parts go below the paragraph you were last in. A short line on its own becomes a heading. Start a line with “- ” for a list.</p>
       <p class="field-error" id="content-error"></p>
     </div>
 
@@ -187,7 +187,7 @@ const cover = pin && JSON.stringify({ url: pin.image_url, width: pin.image_width
     const content = joinArticle(article.read());
     form.querySelectorAll<HTMLElement>('[data-count]').forEach((el) => {
       const name = el.dataset.count as Field | 'content';
-      el.textContent = name === 'content' ? `${countWords(articleText(content))} words.` : `${value(name).length} characters.`;
+      el.textContent = name === 'content' ? `${countWords(articleText(content))} words.${!article.photos().length && countWords(articleText(content)) >= 300 ? ' Add a few photos, so it isn’t one long text.' : ''}` : `${value(name).length} characters.`;
     });
     $('google-note').textContent = isLongEnough({ description: value('description'), content })
       ? 'Long enough for Google to list.'

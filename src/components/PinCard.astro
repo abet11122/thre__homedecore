@@ -8,23 +8,23 @@ import { wallStyle } from '../lib/walls';
 interface Props {
   pin: Pin;
   eager?: boolean;
-  /** The newest post on the home page, shown larger. */
-  lead?: boolean;
+  /** `lead` is the newest post on the home page, shown larger. `row` has its text beside the photo. */
+  size?: 'lead' | 'row';
   headingLevel?: 2 | 3;
 }
 
-const { pin, eager = false, lead = false, headingLevel = 2 } = Astro.props;
+const { pin, eager = false, size, headingLevel = 2 } = Astro.props;
 const Heading = headingLevel === 3 ? 'h3' : 'h2';
 const photos = articlePhotos(pin.content).length + 1;
 ---
 
-<article class:list={['pin-card', { 'is-lead': lead }]} style={wallStyle(pin.category)}>
+<article class:list={['pin-card', size && `is-${size}`]} style={wallStyle(pin.category)}>
   <a href={`/pin/${pin.slug}/`} data-pin-link>
     <div class="pin-card-image">
       <img
-        src={imageUrl(pin.image_url, lead ? 960 : 640)}
+        src={imageUrl(pin.image_url, size === 'lead' ? 960 : 640)}
         srcset={imageSrcset(pin.image_url)}
-        sizes={lead ? '(min-width: 1080px) 600px, (min-width: 700px) 64vw, 92vw' : '(min-width: 1080px) 300px, (min-width: 700px) 32vw, 46vw'}
+        sizes={size === 'lead' ? '(min-width: 1080px) 600px, (min-width: 700px) 64vw, 92vw' : '(min-width: 1080px) 300px, (min-width: 700px) 32vw, 46vw'}
         alt={pin.image_alt || pin.title}
         width={pin.image_width ?? 1000}
         height={pin.image_height ?? 1500}
@@ -35,7 +35,7 @@ const photos = articlePhotos(pin.content).length + 1;
     </div>
     <div class="pin-card-label">
       <Heading class="pin-card-title">{pin.title}</Heading>
-      {lead && <p class="pin-card-text">{pin.description}</p>}
+      {size && <p class="pin-card-text">{pin.description}</p>}
       <p class="pin-card-meta">
         <span><i class="swatch"></i>{categoryName(pin.category)}</span>
         {photos > 1 && <span>{photos} photos</span>}
@@ -48,7 +48,7 @@ const photos = articlePhotos(pin.content).length + 1;
   /* Built like a paint chip: picture on top, plain label underneath. */
   .pin-card { min-width: 0; }
   .pin-card > a { display: flex; height: 100%; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; transition: border-color 200ms; }
-  .pin-card-image { overflow: hidden; aspect-ratio: 3 / 4; background: var(--mist); }
+  .pin-card-image { overflow: hidden; aspect-ratio: 2 / 3; background: var(--mist); }
   .pin-card-image img { width: 100%; height: 100%; object-fit: cover; transition: transform 900ms var(--out); }
   .pin-card-label { display: flex; flex: 1; flex-direction: column; justify-content: space-between; gap: 12px; padding: 14px 16px 16px; }
   .pin-card-title { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; font-size: 18px; line-height: 1.2; text-wrap: pretty; overflow-wrap: break-word; }
@@ -57,7 +57,14 @@ const photos = articlePhotos(pin.content).length + 1;
   .pin-card > a:hover { border-color: var(--wall); }
   .pin-card > a:hover img { transform: scale(1.035); }
 
+  .is-row > a { flex-direction: row; }
+  .is-row .pin-card-image { flex: 0 0 min(44%, 340px); }
+  .is-row .pin-card-title { font-size: clamp(19px, 2.2vw, 30px); line-height: 1.1; letter-spacing: -.025em; -webkit-line-clamp: 5; }
+  .is-row .pin-card-text { margin-bottom: auto; -webkit-line-clamp: 5; }
+
   @media (min-width: 700px) {
+    .is-row .pin-card-label { padding: clamp(20px, 2.6vw, 36px); }
+    .is-row .pin-card-text { max-width: 52ch; font-size: 17px; }
     .is-lead { grid-area: span 2 / span 2; }
     .is-lead .pin-card-image { position: relative; flex: 1; aspect-ratio: auto; min-height: 420px; }
     .is-lead .pin-card-image img { position: absolute; inset: 0; }
@@ -70,7 +77,9 @@ const photos = articlePhotos(pin.content).length + 1;
     .pin-card-title { font-size: 16px; }
     .pin-card-meta { font-size: 13px; }
     .is-lead { grid-column: 1 / -1; }
-    .is-lead .pin-card-image { aspect-ratio: 1; }
+    /* Shorter than a full pin. Cut the bottom, because titles on pins are usually at the top. */
+    .is-lead .pin-card-image { aspect-ratio: 4 / 5; }
+    .is-lead .pin-card-image img { object-position: top; }
     .is-lead .pin-card-label { padding: 16px; }
     .is-lead .pin-card-title { font-size: 25px; line-height: 1.1; }
   }

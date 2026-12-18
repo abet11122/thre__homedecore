@@ -1,15 +1,17 @@
 ---
-import { articleBlocks, inline, type Photo } from '../lib/article';
+import { inline, type Block, type Photo } from '../lib/article';
 import { imageSrcset, imageUrl } from '../lib/images';
 
 /** Headings, text, lists and photos. Photos that follow each other share rows. */
 interface Props {
-  content: string | null;
+  blocks: Block[];
+  /** The id for a heading, so the contents list can link to it. */
+  anchor: (block: Block) => string | undefined;
   /** Used to describe photos that have no description of their own. */
   title: string;
 }
 
-const { content, title } = Astro.props;
+const { blocks: parts, anchor, title } = Astro.props;
 const ratio = (photo: Photo) => (photo.width && photo.height ? photo.width / photo.height : 2 / 3);
 const shape = (row: Photo[]) => row.reduce((sum, photo) => sum + ratio(photo), 0);
 
@@ -32,14 +34,21 @@ function rows<T extends Photo>(photos: T[]): T[][] {
 
 // The cover is photo 0 in the viewer, so the article's photos start at 1.
 let number = 0;
-const blocks = articleBlocks(content).map((block) =>
+const blocks = parts.map((block) =>
   block.type === 'photos' ? { ...block, rows: rows(block.photos.map((photo) => ({ ...photo, index: ++number }))) } : block
 );
 ---
 
 <div class="post-article">
-  {blocks.map((block) => {
-    if (block.type === 'heading') return block.level === 2 ? <h2>{block.text}</h2> : <h3>{block.text}</h3>;
+  {blocks.map((block, i) => {
+    if (block.type === 'heading') {
+      const Heading = `h${block.level}`;
+      return (
+        <Heading id={anchor(parts[i])} class:list={[{ 'is-numbered': block.number }]}>
+          {block.number && <span>{block.number}</span>}{block.text}
+        </Heading>
+      );
+    }
     if (block.type === 'photos') {
       return (
         <div class="photo-rows">
@@ -77,9 +86,15 @@ const blocks = articleBlocks(content).map((block) =>
 <style>
   .post-article { max-width: 680px; color: var(--ink); font-size: clamp(17px, 1.35vw, 19px); line-height: 1.65; }
   .post-article > * + * { margin-top: 1.15em; }
+  .post-article > p:first-child { font-size: 1.14em; line-height: 1.55; }
+  .post-article :is(h2, h3) { scroll-margin-top: 96px; }
   .post-article h2 { margin-top: 1.9em; font-size: clamp(26px, 2.6vw, 34px); line-height: 1.12; }
   .post-article h3 { margin-top: 1.7em; font-size: 21px; line-height: 1.25; letter-spacing: -.015em; }
   .post-article :is(h2, h3) + * { margin-top: .6em; }
+  /* Each idea gets a paint chip with its number, in the room's colour. */
+  .post-article .is-numbered { display: flex; align-items: center; gap: 14px; margin-top: 1.9em; font-size: clamp(21px, 1.9vw, 25px); line-height: 1.2; letter-spacing: -.02em; text-wrap: pretty; }
+  .post-article .is-numbered span { display: grid; flex-shrink: 0; align-self: start; min-width: 44px; height: 44px; place-items: center; border-radius: 4px; background: var(--wall); color: var(--on-wall); font-size: 20px; font-weight: 800; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+  .post-article h2 + .is-numbered { margin-top: 1.1em; }
   .post-article > :first-child { margin-top: 0; }
   .post-article a { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 3px; }
   .post-article a:hover { color: var(--accent); }

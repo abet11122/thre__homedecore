@@ -35,7 +35,7 @@ cachePage(Astro);
   )}
 
   <section class="wrap latest" aria-labelledby={page === 1 ? 'latest' : undefined} aria-label={page > 1 ? 'Ideas' : undefined}>
-    {page === 1 && pins.length > 0 && <div class="list-head"><h2 id="latest">Latest ideas</h2><a href="/search/">Search all {total}</a></div>}
+    {page === 1 && pins.length > 0 && <div class="list-head"><h2 id="latest">Latest ideas</h2>{totalPages > 1 && <a href="/search/">Search all {total}</a>}</div>}
     {page === 1 && pins.length === 0 && <h2 id="latest" class="sr-only">Latest ideas</h2>}
     <PinGrid pins={pins} lead={page === 1} eagerCount={page === 1 ? 0 : 4} headingLevel={page === 1 ? 3 : 2} empty="The first ideas are on their way. Check back soon." />
     <Pagination page={page} totalPages={totalPages} href={(n) => (n === 1 ? '/' : `/?page=${n}`)} />
@@ -58,8 +58,8 @@ cachePage(Astro);
   .later-page + .latest { padding-top: 28px; }
   .more-rooms { margin-top: 88px; }
   .more-rooms h2 { margin-bottom: 20px; font-size: clamp(26px, 3vw, 36px); line-height: 1.1; }
-  .more-rooms ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 2px; overflow: hidden; border-radius: var(--radius); }
-  .more-rooms a { display: flex; min-height: 92px; align-items: end; justify-content: space-between; padding: 16px; font-family: var(--font-display); font-size: 21px; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; }
+  .more-rooms ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+  .more-rooms a { display: flex; min-height: 92px; border-radius: var(--radius); align-items: end; justify-content: space-between; padding: 16px; font-family: var(--font-display); font-size: 21px; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; }
   .more-rooms small { font-family: var(--font-body); font-size: 14px; font-weight: 500; letter-spacing: 0; }
   .more-rooms a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
   .more-rooms a:focus-visible { outline-offset: -5px; }
