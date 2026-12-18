@@ -1,0 +1,189 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import DeleteDialog from '../../components/admin/DeleteDialog.astro';
+import Pagination from '../../components/Pagination.astro';
+import { CATEGORIES, categoryBySlug, categoryName, formatDateShort } from '../../site';
+import { adminHeaders, checkPassword, endSession, hasSession, isSameOrigin, signInProblem, startSession } from '../../lib/admin';
+import { listPins, type Pin } from '../../lib/pins';
+import { connectionProblem } from '../../lib/supabase';
+import { imageUrl } from '../../lib/images';
+import { pageNumber } from '../../lib/page';
+
+export const prerender = false;
+
+adminHeaders(Astro);
+const PAGE_SIZE = 25;
+let loginError = signInProblem();
+
+if (Astro.request.method === 'POST') {
+  if (!isSameOrigin(Astro.request)) return new Response('Forbidden', { status: 403 });
+  const form = await Astro.request.formData().catch(() => new FormData());
+  if (form.get('action') === 'sign-out') {
+    endSession(Astro);
+    return Astro.redirect('/admin/', 303);
+  }
+  if (!loginError) {
+    if (await checkPassword(String(form.get('password') ?? ''))) {
+      startSession(Astro);
+      return Astro.redirect('/admin/', 303);
+    }
+    loginError = 'That password is not right. Try again.';
+    Astro.response.status = 401;
+  }
+}
+
+const signedIn = hasSession(Astro.request);
+
+const params = Astro.url.searchParams;
+const q = (params.get('q') ?? '').trim().slice(0, 100);
+const category = categoryBySlug(params.get('category') ?? '')?.slug ?? '';
+const show = (['published', 'draft'] as const).find((s) => s === params.get('show'));
+const page = pageNumber(Astro.url);
+
+let posts: Pin[] = [];
+let total = 0;
+let problem: string | undefined;
+if (signedIn) {
+  problem = await connectionProblem();
+  if (!problem) {
+    ({ pins: posts, total } = await listPins({
+      q,
+      category,
+      status: show,
+      includeDrafts: true,
+      byCreated: true,
+      limit: PAGE_SIZE,
+      offset: (page - 1) * PAGE_SIZE,
+    }));
+  }
+}
+
+/** This list with some filters changed. */
+function href(change: Record<string, string | number | undefined>): string {
+  const next = new URLSearchParams();
+  for (const [name, value] of Object.entries({ q, category, show, ...change })) {
+    if (value) next.set(name, String(value));
+  }
+  return `/admin/${next.size ? `?${next}` : ''}`;
+}
+
+const filtered = Boolean(q || category || show || page > 1);
+const tabs = [
+  { label: 'All', value: undefined },
+  { label: 'Published', value: 'published' },
+  { label: 'Drafts', value: 'draft' },
+];
+const messages: Record<string, string> = {
+  published: 'Published. The post is live now. The home page can take 5 to 10 minutes to show it.',
+  saved: 'Changes saved. The live page can take up to 10 minutes to update.',
+  draft: 'Draft saved. Only you can see it.',
+  unpublished: 'Unpublished and kept as a draft. It can take up to 10 minutes to disappear from the site.',
+  deleted: 'Post deleted. It can take up to 10 minutes to disappear from the site.',
+  missing: 'That post no longer exists.',
+};
+const done = messages[params.get('done') ?? ''];
+---
+
+{signedIn ? (
+  <AdminLayout title="Posts">
+    <div class="page-head">
+      <h1>Posts</h1>
+      <a class="button button-primary" href="/admin/new/">New post</a>
+    </div>
+
+    {done && <p class="notice" role="status">{done}</p>}
+
+    {problem ? (
+      <div class="notice notice-problem" role="alert">
+        <h2>The site can’t reach its database</h2>
+        <p>{problem}</p>
+        <p>Fix the value in Vercel under Settings → Environment Variables, then redeploy. Until then, visitors see an error.</p>
+      </div>
+    ) : (
+      <>
+        <div class="filters">
+          <nav class="tabs" aria-label="Show">
+            {tabs.map((tab) => (
+              <a href={href({ show: tab.value })} aria-current={show === tab.value ? 'true' : undefined}>{tab.label}</a>
+            ))}
+          </nav>
+          <form action="/admin/" method="get" role="search">
+            {show && <input type="hidden" name="show" value={show} />}
+            <label class="sr-only" for="category">Category</label>
+            <select id="category" name="category" class="input">
+              <option value="">All categories</option>
+              {CATEGORIES.map((c) => <option value={c.slug} selected={c.slug === category}>{c.name}</option>)}
+            </select>
+            <label class="sr-only" for="q">Search posts</label>
+            <input id="q" name="q" type="search" class="input" value={q} placeholder="Search posts" />
+            <button class="button">Search</button>
+          </form>
+        </div>
+
+        {posts.length > 0 ? (
+          <>
+            <p class="count">{total} {total === 1 ? 'post' : 'posts'}</p>
+            <ul class="post-list" role="list">
+              {posts.map((post) => (
+                <li>
+                  <img src={imageUrl(post.image_url, 320)} alt="" width="48" height="64" loading="lazy" />
+                  <div>
+                    <a class="post-title" href={`/admin/edit/${post.id}/`}>{post.title}</a>
+                    <p class="post-meta">
+                      <span class:list={['badge', { 'badge-draft': post.status === 'draft' }]}>{post.status === 'draft' ? 'Draft' : 'Published'}</span>
+                      <span>{categoryName(post.category)}</span>
+                      <span>{formatDateShort(new Date(post.published_at ?? post.created_at))}</span>
+                      {post.source !== 'admin' && <span>Posted by AI</span>}
+                      {!post.indexable && <span class="post-thin">Too short for Google</span>}
+                    </p>
+                  </div>
+                  <div class="post-actions">
+                    <a href={`/admin/edit/${post.id}/`} aria-label={`Edit ${post.title}`}>Edit</a>
+                    {post.status === 'published' && (
+                      <a href={`/pin/${post.slug}/`} target="_blank" rel="noopener" aria-label={`View ${post.title}`}>View</a>
+                    )}
+                    <button type="button" class="link-button link-danger" data-delete={post.id} data-title={post.title} aria-label={`Delete ${post.title}`}>Delete</button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <Pagination page={page} totalPages={Math.ceil(total / PAGE_SIZE)} href={(n) => href({ page: n })} />
+            <DeleteDialog />
+          </>
+        ) : filtered ? (
+          <div class="empty">
+            <h2>No posts match</h2>
+            <p>Try another word or category, or <a href="/admin/">show all posts</a>.</p>
+          </div>
+        ) : (
+          <div class="empty">
+            <h2>No posts yet</h2>
+            <p>Write the first one here, or let your AI post through the API. Both show up in this list.</p>
+            <a class="button button-primary" href="/admin/new/">Write the first post</a>
+          </div>
+        )}
+      </>
+    )}
+  </AdminLayout>
+) : (
+  <AdminLayout title="Sign in" signedIn={false}>
+    <form class="sign-in" method="post" action="/admin/">
+      <h1>Sign in</h1>
+      <label for="password">Password</label>
+      <input
+        id="password"
+        name="password"
+        type="password"
+        class="input"
+        autocomplete="current-password"
+        required
+        autofocus
+        aria-invalid={loginError ? 'true' : undefined}
+        aria-describedby={loginError ? 'password-error' : undefined}
+      />
+      {loginError && <p class="field-error" id="password-error" role="alert">{loginError}</p>}
+      <button class="button button-primary">Sign in</button>
+      <a href="/">Back to the site</a>
+    </form>
+  </AdminLayout>
+)}

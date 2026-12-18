@@ -1,0 +1,25 @@
+---
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import PostForm from '../../../components/admin/PostForm.astro';
+import DeleteDialog from '../../../components/admin/DeleteDialog.astro';
+import { adminHeaders, hasSession } from '../../../lib/admin';
+import { getPinById } from '../../../lib/pins';
+import { connectionProblem } from '../../../lib/supabase';
+
+export const prerender = false;
+
+adminHeaders(Astro);
+if (!hasSession(Astro.request) || (await connectionProblem())) return Astro.redirect('/admin/', 303);
+
+const pin = await getPinById(Astro.params.id!);
+if (!pin) return Astro.redirect('/admin/?done=missing', 303);
+---
+
+<AdminLayout title={`Edit: ${pin.title}`}>
+  <div class="page-head">
+    <h1>Edit post</h1>
+    {pin.status === 'published' && <a href={`/pin/${pin.slug}/`} target="_blank" rel="noopener">View on site</a>}
+  </div>
+  <PostForm pin={pin} />
+  <DeleteDialog />
+</AdminLayout>

@@ -10,6 +10,8 @@ AI agent ──POST /api/pins/──▶ Astro on Vercel ──▶ Supabase (pins
 visitors ◀── /, /pin/<slug>/, /category/<board>/, /search/, /rss.xml, /sitemap.xml
 ```
 
+You can also write, edit and delete posts by hand at **`/admin/`** (section 6).
+
 ## 1. One-time setup
 
 1. Create a free project at <https://supabase.com>.
@@ -145,3 +147,22 @@ pins beat volume.
 - The About, Disclosure, Disclaimer, Privacy and Contact pages now say that ideas are made with
   AI tools and that images may be AI-generated. **Check this matches how your agent actually works.**
 - Product links show "This link may earn us a commission" and use `rel="nofollow sponsored"`.
+
+## 6. Admin panel: `/admin/`
+
+Sign in at `https://www.smallspaceorganizationidea.site/admin/`.
+
+- **Password:** the value of `ADMIN_PASSWORD` in Vercel, at least 12 characters. If that variable
+  is not set, the password is your `PINS_API_KEY`. You stay signed in for 7 days. Changing the
+  password signs every browser out.
+- **Posts:** everything on the site, including what the AI posted. Filter by category, published
+  or draft, and search by word.
+- **New post:** photo, title, short description, category and article. The photo is shrunk in the
+  browser first, so phone photos work, and JPEG location data is removed.
+- **If the database is not connected,** the panel says which Vercel value is wrong.
+
+Drafts are only visible in the panel. Public pages are cached, so a change can take 5 to 10 minutes
+to show. Deleting a post leaves its photo in Supabase Storage.
+
+The panel uses the same `/api/` endpoints as the agent. A signed-in browser is accepted in place of
+the API key, but only for requests that come from the site's own pages (`src/lib/admin.ts`).

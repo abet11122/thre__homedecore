@@ -27,9 +27,10 @@ export default defineConfig({
   trailingSlash: 'always',
   /*
     Astro's origin check blocks cross-site form-encoded and body-less POST,
-    PATCH and DELETE requests. The only writes here are /api/* calls from the
-    AI agent, authenticated by a bearer token rather than cookies, so there is
-    no CSRF surface to protect and the check would only reject the agent.
+    PATCH and DELETE requests, which would also reject the AI agent: it calls
+    /api/* from a server with a bearer token and no Origin. So the check is off
+    here, and requests that rely on the /admin cookie are checked in
+    src/lib/admin.ts (isSameOrigin) instead.
   */
   security: { checkOrigin: false },
   env: {
@@ -38,6 +39,8 @@ export default defineConfig({
       SUPABASE_SERVICE_ROLE_KEY: envField.string({ context: 'server', access: 'secret', optional: true }),
       /** Shared secret the AI agent sends as `Authorization: Bearer <key>`. */
       PINS_API_KEY: envField.string({ context: 'server', access: 'secret', optional: true }),
+      /** Password for /admin, 12+ characters. Without it, PINS_API_KEY is the password. */
+      ADMIN_PASSWORD: envField.string({ context: 'server', access: 'secret', optional: true }),
     },
   },
   /*

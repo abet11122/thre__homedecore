@@ -1,0 +1,46 @@
+---
+/* One dialog per page, opened by any button with data-delete and data-title. */
+---
+
+<dialog id="delete-dialog" class="admin-dialog" aria-labelledby="delete-title">
+  <h2 id="delete-title">Delete this post?</h2>
+  <p><strong data-name></strong> will be removed from the site. You can’t undo this.</p>
+  <p class="field-error" data-error role="alert"></p>
+  <div class="dialog-actions">
+    <button type="button" class="button" data-cancel>Keep it</button>
+    <button type="button" class="button button-danger" data-confirm>Delete post</button>
+  </div>
+</dialog>
+
+<script>
+  const dialog = document.querySelector<HTMLDialogElement>('#delete-dialog')!;
+  const part = <T extends HTMLElement>(name: string) => dialog.querySelector<T>(`[data-${name}]`)!;
+  const confirmButton = part<HTMLButtonElement>('confirm');
+  let id = '';
+
+  document.querySelectorAll<HTMLButtonElement>('button[data-delete]').forEach((button) => {
+    button.addEventListener('click', () => {
+      id = button.dataset.delete!;
+      part('name').textContent = `“${button.dataset.title}”`;
+      part('error').textContent = '';
+      dialog.showModal();
+    });
+  });
+  part('cancel').addEventListener('click', () => dialog.close());
+
+  confirmButton.addEventListener('click', async () => {
+    confirmButton.disabled = true;
+    const res = await fetch(`/api/pins/${id}/`, { method: 'DELETE' }).catch(() => null);
+    // 404 means it is already gone, which is what was asked for.
+    if (res?.ok || res?.status === 404) {
+      window.dispatchEvent(new Event('admin:leaving'));
+      location.href = '/admin/?done=deleted';
+      return;
+    }
+    confirmButton.disabled = false;
+    part('error').textContent =
+      res?.status === 401
+        ? 'You have been signed out. Reload the page and sign in again.'
+        : 'It was not deleted. Check your connection and try again.';
+  });
+</script>

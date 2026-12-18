@@ -1,17 +1,22 @@
-import { timingSafeEqual, createHash } from 'node:crypto';
 import { PINS_API_KEY } from 'astro:env/server';
+import { hasSession, isSameOrigin, sameSecret } from './admin';
 import { ApiError } from './errors';
 
-/** True when the request carries `Authorization: Bearer <PINS_API_KEY>`. */
+/** True for the AI agent (API key) and for the owner signed in at /admin (cookie). */
 export function isAuthorized(request: Request): boolean {
+  return hasApiKey(request) || isOwner(request);
+}
+
+function isOwner(request: Request): boolean {
+  return hasSession(request) && (request.method === 'GET' || isSameOrigin(request));
+}
+
+/** The request carries `Authorization: Bearer <PINS_API_KEY>`. */
+function hasApiKey(request: Request): boolean {
   if (!PINS_API_KEY) return false;
   const header = request.headers.get('authorization') ?? '';
   const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
-  if (!token) return false;
-  // Hash both sides so the comparison is constant-time regardless of length.
-  const a = createHash('sha256').update(token).digest();
-  const b = createHash('sha256').update(PINS_API_KEY).digest();
-  return timingSafeEqual(a, b);
+  return Boolean(token) && sameSecret(token, PINS_API_KEY);
 }
 
 export function json(body: unknown, status = 200, headers: HeadersInit = {}): Response {

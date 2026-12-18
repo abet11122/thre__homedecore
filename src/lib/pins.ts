@@ -111,8 +111,12 @@ export interface ListOptions {
   q?: string;
   limit?: number;
   offset?: number;
-  /** Include drafts. Only for authenticated API callers. */
+  /** Include drafts. Only for authenticated callers. */
   includeDrafts?: boolean;
+  /** With includeDrafts, show only this status. */
+  status?: Pin['status'];
+  /** Sort by when pins were added, so new drafts come first. For /admin. */
+  byCreated?: boolean;
 }
 
 export async function listPins(opts: ListOptions = {}): Promise<{ pins: Pin[]; total: number }> {
@@ -121,13 +125,14 @@ export async function listPins(opts: ListOptions = {}): Promise<{ pins: Pin[]; t
   const offset = Math.max(opts.offset ?? 0, 0);
 
   let query = db().from('pins').select(COLUMNS, { count: 'exact' });
-  if (!opts.includeDrafts) query = query.eq('status', 'published');
+  const status = opts.includeDrafts ? opts.status : 'published';
+  if (status) query = query.eq('status', status);
   if (opts.category) query = query.eq('category', opts.category);
   if (opts.tag) query = query.contains('tags', [opts.tag.toLowerCase()]);
   if (opts.q) query = query.textSearch('fts', opts.q, { type: 'websearch', config: 'english' });
 
+  if (!opts.byCreated) query = query.order('published_at', { ascending: false, nullsFirst: false });
   const { data, error, count } = await query
-    .order('published_at', { ascending: false, nullsFirst: false })
     .order('created_at', { ascending: false })
     .range(offset, offset + limit - 1);
 
@@ -212,7 +217,7 @@ export async function sitemapPins(): Promise<SitemapPin[]> {
 }
 
 /* ------------------------------------------------------------------
-   Writes — only reachable through the authenticated API
+   Writes — only reachable through the authenticated API, which /admin also uses
 ------------------------------------------------------------------- */
 
 export async function createPin(input: CreatePinInput): Promise<Pin> {

@@ -15,6 +15,7 @@ npm run build
 |---|---|
 | `supabase/schema.sql` | Database table, search, permissions and image bucket |
 | `src/pages/api/` | API the agent calls |
+| `src/pages/admin/` | Admin panel at `/admin/`: write, edit and delete posts by hand |
 | `src/lib/pins.ts` | Validation, queries and image storage |
 | `src/pages/` | Feed, pin, board and search pages, plus the legal pages |
 | `src/site.ts` | Site name, description and the list of boards |

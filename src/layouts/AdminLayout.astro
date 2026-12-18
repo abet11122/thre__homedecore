@@ -1,0 +1,50 @@
+---
+import '../styles/global.css';
+import '../styles/admin.css';
+import { SITE } from '../site';
+
+/*
+  Separate from Layout.astro on purpose: no ads, canonical or structured data
+  belong on pages only the owner sees.
+*/
+interface Props {
+  title: string;
+  /** Show the menu. Off on the sign-in page. */
+  signedIn?: boolean;
+}
+
+const { title, signedIn = true } = Astro.props;
+const path = Astro.url.pathname;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title} · Admin</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body class="admin">
+    <a href="#main" class="sr-only focus:not-sr-only">Skip to content</a>
+    {signedIn && (
+      <header class="admin-bar">
+        <div class="admin-wrap">
+          <a class="admin-name" href="/admin/">{SITE.name}</a>
+          <nav aria-label="Admin">
+            <a href="/admin/" aria-current={path === '/admin/' ? 'page' : undefined}>Posts</a>
+            <a href="/admin/new/" aria-current={path === '/admin/new/' ? 'page' : undefined}>New post</a>
+            <a href="/" target="_blank" rel="noopener">View site</a>
+          </nav>
+          <form method="post" action="/admin/">
+            <button class="link-button" name="action" value="sign-out">Sign out</button>
+          </form>
+        </div>
+      </header>
+    )}
+    <main id="main" class="admin-wrap">
+      <slot />
+    </main>
+  </body>
+</html>

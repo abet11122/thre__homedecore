@@ -1,0 +1,307 @@
+---
+import { CATEGORIES } from '../../site';
+import type { Pin } from '../../lib/pins';
+import { imageUrl } from '../../lib/images';
+
+interface Props {
+  /** The post being edited. Leave out for a new one. */
+  pin?: Pin;
+}
+
+const { pin } = Astro.props;
+const live = pin?.status === 'published';
+---
+
+<noscript><p class="notice notice-problem">Turn on JavaScript to write and save posts.</p></noscript>
+
+<form id="post-form" class="post-form" data-id={pin?.id} data-live={live ? 'yes' : undefined} novalidate>
+  <div class="photo">
+    <input id="photo" type="file" accept="image/*" class="sr-only" aria-describedby="photo-error" />
+    <label class="photo-drop" for="photo">
+      <img id="photo-preview" src={pin ? imageUrl(pin.image_url, 640) : undefined} alt="" hidden={!pin} />
+      <span class="photo-hint">
+        <strong id="photo-action">{pin ? 'Change photo' : 'Choose a photo'}</strong>
+        <span>or drop it here. Tall photos (2:3) look best.</span>
+      </span>
+    </label>
+    <p class="field-error" id="photo-error"></p>
+  </div>
+
+  <div class="fields">
+    <div class="field-row">
+      <label for="title">Title</label>
+      <input id="title" name="title" class="input" maxlength="100" value={pin?.title} placeholder="Sage green kitchen with open oak shelves" autocomplete="off" aria-describedby="title-help title-error" />
+      <p class="help" id="title-help"><span data-count="title"></span> Best at 40 to 60.</p>
+      <p class="field-error" id="title-error"></p>
+    </div>
+
+    <div class="field-row">
+      <label for="description">Short description</label>
+      <textarea id="description" name="description" class="input" rows="3" maxlength="500" aria-describedby="description-help description-error">{pin?.description}</textarea>
+      <p class="help" id="description-help"><span data-count="description"></span> Best at 120 to 160. Google shows this under the title.</p>
+      <p class="field-error" id="description-error"></p>
+    </div>
+
+    <div class="field-row">
+      <label for="category">Category</label>
+      <select id="category" name="category" class="input" aria-describedby="category-error">
+        <option value="">Choose a category</option>
+        {CATEGORIES.map((c) => <option value={c.slug} selected={c.slug === pin?.category}>{c.name}</option>)}
+      </select>
+      <p class="field-error" id="category-error"></p>
+    </div>
+
+    <div class="field-row">
+      <label for="content">Article</label>
+      <textarea id="content" name="content" class="input" rows="14" maxlength="20000" aria-describedby="content-help content-error">{pin?.content}</textarea>
+      <p class="help" id="content-help"><span data-count="content"></span> Aim for 150 or more. Leave an empty line to start a new paragraph.</p>
+      <p class="field-error" id="content-error"></p>
+    </div>
+
+    <details class="more" open={Boolean(pin)}>
+      <summary>More options</summary>
+      <div class="field-row">
+        <label for="image_alt">What the photo shows</label>
+        <input id="image_alt" name="image_alt" class="input" maxlength="300" value={pin?.image_alt} autocomplete="off" aria-describedby="image_alt-help image_alt-error" />
+        <p class="help" id="image_alt-help">One sentence, for people who can’t see it and for image search.</p>
+        <p class="field-error" id="image_alt-error"></p>
+      </div>
+      <div class="field-row">
+        <label for="tags">Tags</label>
+        <input id="tags" name="tags" class="input" value={pin?.tags.join(', ')} placeholder="sage green, open shelving, small kitchen" autocomplete="off" aria-describedby="tags-help tags-error" />
+        <p class="help" id="tags-help">3 to 6 search phrases, with commas between them.</p>
+        <p class="field-error" id="tags-error"></p>
+      </div>
+      <div class="field-row">
+        <label for="link">Product link</label>
+        <input id="link" name="link" type="url" class="input" maxlength="2000" value={pin?.link} placeholder="https://" autocomplete="off" aria-describedby="link-help link-error" />
+        <p class="help" id="link-help">Adds a “Visit” button, with a note that you may earn a commission.</p>
+        <p class="field-error" id="link-error"></p>
+      </div>
+      <div class="field-row">
+        <label for="pinterest_url">Pinterest link</label>
+        <input id="pinterest_url" name="pinterest_url" type="url" class="input" maxlength="2000" value={pin?.pinterest_url} placeholder="https://www.pinterest.com/pin/…" autocomplete="off" aria-describedby="pinterest_url-error" />
+        <p class="field-error" id="pinterest_url-error"></p>
+      </div>
+    </details>
+  </div>
+
+  {/*
+    Pressing Enter in a field uses the first submit button, so the first one is
+    always the safe choice: it never publishes a new post or takes a live one down.
+  */}
+  <div class="save-bar">
+    <p id="google-note" class="help"></p>
+    <p id="form-status" class="form-status" role="alert"></p>
+    <div class="save-actions">
+      {live ? (
+        <>
+          <button type="submit" class="button button-primary" value="published">Save changes</button>
+          <button type="submit" class="button" value="draft">Unpublish</button>
+        </>
+      ) : (
+        <>
+          <button type="submit" class="button" value="draft">Save draft</button>
+          <button type="submit" class="button button-primary" value="published">Publish</button>
+        </>
+      )}
+      {pin && <button type="button" class="link-button link-danger" data-delete={pin.id} data-title={pin.title}>Delete</button>}
+    </div>
+  </div>
+</form>
+
+<script>
+  import { preparePhoto, UNREADABLE } from '../../lib/photo';
+
+  type Field = 'title' | 'description' | 'category' | 'content' | 'image_alt' | 'tags' | 'link' | 'pinterest_url';
+  const form = document.querySelector<HTMLFormElement>('#post-form')!;
+  const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+  const value = (name: Field) => $<HTMLInputElement>(name).value.trim();
+  const status = $('form-status');
+  const buttons = form.querySelectorAll<HTMLButtonElement>('.save-actions button');
+  const { id, live } = form.dataset;
+
+  let photo: File | undefined;
+  /** Set once the chosen photo is stored, so a second try at saving doesn't upload it again. */
+  let stored: { url: string; width: number; height: number } | undefined;
+  let changed = false;
+
+  /* Photo ------------------------------------------------------------ */
+
+  const picker = $<HTMLInputElement>('photo');
+  const preview = $<HTMLImageElement>('photo-preview');
+
+  function choosePhoto(file: File | undefined) {
+    if (!file) return;
+    photo = file;
+    stored = undefined;
+    changed = true;
+    showError('photo', '');
+    if (preview.src.startsWith('blob:')) URL.revokeObjectURL(preview.src);
+    preview.src = URL.createObjectURL(file);
+    preview.hidden = false;
+    $('photo-action').textContent = 'Change photo';
+  }
+  preview.addEventListener('error', () => {
+    if (!preview.src.startsWith('blob:')) return;
+    photo = undefined;
+    preview.hidden = true;
+    showError('photo', UNREADABLE);
+  });
+
+  picker.addEventListener('change', () => choosePhoto(picker.files?.[0]));
+  const drop = form.querySelector<HTMLElement>('.photo-drop')!;
+  for (const type of ['dragover', 'dragleave', 'drop'] as const) {
+    drop.addEventListener(type, (event) => {
+      event.preventDefault();
+      drop.classList.toggle('is-over', type === 'dragover');
+      if (type === 'drop') choosePhoto(event.dataTransfer?.files[0]);
+    });
+  }
+
+  /* Counters and the search note -------------------------------------- */
+
+  function refresh() {
+    form.querySelectorAll<HTMLElement>('[data-count]').forEach((el) => {
+      const name = el.dataset.count as Field;
+      const words = value(name).split(/\s+/).filter(Boolean).length;
+      el.textContent = name === 'content' ? `${words} words.` : `${value(name).length} characters.`;
+    });
+    // Same rule as the `indexable` column in supabase/schema.sql.
+    const listed = value('content').length >= 150 || value('description').length >= 120;
+    $('google-note').textContent = listed
+      ? 'Long enough for Google to list.'
+      : 'Too short for Google to list. Write a longer article, or 120+ characters in the description.';
+  }
+  form.addEventListener('input', (event) => {
+    changed = true;
+    const field = event.target as HTMLElement;
+    if (field.hasAttribute('aria-invalid')) showError(field.id, '');
+    refresh();
+  });
+  refresh();
+
+  /* Errors ------------------------------------------------------------ */
+
+  function showError(name: string, message: string) {
+    $(`${name}-error`).textContent = message;
+    if (message) $(name).setAttribute('aria-invalid', 'true');
+    else $(name).removeAttribute('aria-invalid');
+  }
+
+  const readTags = () => [
+    ...new Set(value('tags').split(',').map((tag) => tag.trim().toLowerCase()).filter(Boolean)),
+  ];
+
+  function findErrors(): Map<string, string> {
+    const errors = new Map<string, string>();
+    if (!photo && !id) errors.set('photo', 'Choose a photo.');
+    if (value('title').length < 3) errors.set('title', 'Write a title.');
+    if (value('description').length < 20) errors.set('description', 'Write at least 20 characters.');
+    if (!value('category')) errors.set('category', 'Choose a category.');
+    const tags = readTags();
+    if (tags.length > 20) errors.set('tags', 'Use 20 tags or fewer.');
+    else if (tags.some((tag) => tag.length > 40)) {
+      errors.set('tags', 'Keep each tag under 40 characters, with commas between tags.');
+    }
+    for (const name of ['link', 'pinterest_url'] as const) {
+      if (value(name) && !/^https?:\/\/[^\s]+\.[^\s]+$/.test(value(name))) {
+        errors.set(name, 'Paste the full link, starting with https://');
+      }
+    }
+    return errors;
+  }
+
+  /** Clear old errors, show these, and move to the first one. */
+  function showErrors(errors: Map<string, string>) {
+    for (const el of form.querySelectorAll('.field-error')) showError(el.id.replace(/-error$/, ''), '');
+    for (const [name, message] of errors) showError(name, message);
+    const first = form.querySelector<HTMLElement>('[aria-invalid]');
+    if (!first) return;
+    form.querySelector('details:has([aria-invalid])')?.setAttribute('open', '');
+    first.focus();
+    status.textContent = errors.size === 1 ? 'One thing needs fixing above.' : `${errors.size} things need fixing above.`;
+  }
+
+  /* Saving ------------------------------------------------------------ */
+
+  class SaveError extends Error {}
+
+  async function send(url: string, method: string, body: BodyInit, type: string) {
+    const res = await fetch(url, { method, body, headers: { 'Content-Type': type } }).catch(() => {
+      throw new SaveError('No connection. Check your internet and try again. Your text is still here.');
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) return data;
+
+    if (res.status === 401) {
+      throw new SaveError('You have been signed out. Open /admin/ in a new tab, sign in, then save again here. Your text is still here.');
+    }
+    const repeated = res.status === 409 && /this (title|description)/.exec(data.error)?.[1];
+    if (repeated) {
+      showErrors(new Map([[repeated, `Another post already has this ${repeated}. Write a different one.`]]));
+      throw new SaveError(`Not saved. Another post already has this ${repeated}.`);
+    }
+    if (res.status === 422) {
+      const issues: { path: string[]; message: string }[] = data.issues ?? [];
+      showErrors(new Map(issues.filter((i) => $(`${i.path[0]}-error`)).map((i) => [String(i.path[0]), i.message])));
+    }
+    throw new SaveError(
+      data.error && res.status < 500
+        ? `Not saved. ${data.error}`
+        : 'Not saved. Something went wrong on the server. Try again in a minute.'
+    );
+  }
+
+  async function uploadPhoto(file: File) {
+    const blob = await preparePhoto(file).catch((err: Error) => {
+      showErrors(new Map([['photo', err.message]]));
+      throw new SaveError(err.message);
+    });
+    return send(`/api/upload/?name=${encodeURIComponent(value('title'))}`, 'POST', blob, blob.type);
+  }
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const choice = (event.submitter as HTMLButtonElement | null)?.value || (live ? 'published' : 'draft');
+    status.textContent = '';
+    const errors = findErrors();
+    showErrors(errors);
+    if (errors.size) return;
+
+    buttons.forEach((button) => (button.disabled = true));
+    try {
+      if (photo && !stored) {
+        status.textContent = 'Uploading photo…';
+        stored = await uploadPhoto(photo);
+      }
+      status.textContent = 'Saving…';
+      const post = {
+        title: value('title'),
+        description: value('description'),
+        category: value('category'),
+        content: value('content') || null,
+        image_alt: value('image_alt') || null,
+        tags: readTags(),
+        link: value('link') || null,
+        pinterest_url: value('pinterest_url') || null,
+        status: choice,
+        ...(stored && { image_url: stored.url, image_width: stored.width, image_height: stored.height }),
+        ...(!id && { source: 'admin' }),
+      };
+      await send(id ? `/api/pins/${id}/` : '/api/pins/', id ? 'PATCH' : 'POST', JSON.stringify(post), 'application/json');
+      changed = false;
+      const done = choice === 'draft' ? (live ? 'unpublished' : 'draft') : live ? 'saved' : 'published';
+      location.href = `/admin/?done=${done}`;
+    } catch (err) {
+      if (!(err instanceof SaveError)) console.error(err);
+      status.textContent = err instanceof SaveError ? err.message : 'Not saved. Try again.';
+      buttons.forEach((button) => (button.disabled = false));
+    }
+  });
+
+  window.addEventListener('admin:leaving', () => (changed = false));
+  window.addEventListener('beforeunload', (event) => {
+    if (changed) event.preventDefault();
+  });
+</script>

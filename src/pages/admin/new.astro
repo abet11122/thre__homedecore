@@ -1,0 +1,17 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import PostForm from '../../components/admin/PostForm.astro';
+import { adminHeaders, hasSession } from '../../lib/admin';
+import { connectionProblem } from '../../lib/supabase';
+
+export const prerender = false;
+
+adminHeaders(Astro);
+// The post list explains what is wrong; nobody should write a post that can't be saved.
+if (!hasSession(Astro.request) || (await connectionProblem())) return Astro.redirect('/admin/', 303);
+---
+
+<AdminLayout title="New post">
+  <div class="page-head"><h1>New post</h1></div>
+  <PostForm />
+</AdminLayout>
