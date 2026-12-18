@@ -25,7 +25,7 @@ const profileSchema = {
 ---
 
 <Layout title={SITE.author} description={description} schemas={[profileSchema]}>
-  <header class="border-b border-rule bg-sand/40">
+  <header class="bg-sand">
     <div class="wrap py-10 lg:py-14">
       <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: SITE.author }]} />
       <div class="mt-8 grid gap-9 lg:grid-cols-12 lg:items-center lg:gap-14">
@@ -33,12 +33,12 @@ const profileSchema = {
           <img src={SITE.authorAvatar} alt={`${SITE.name} site mark`} width="160" height="160" loading="eager" class="h-[7.5rem] w-[7.5rem] rounded-full object-cover lg:h-[10rem] lg:w-[10rem]" />
         </div>
         <div class="lg:col-span-10">
-          <p class="eyebrow">{SITE.authorRole}</p>
-          <h1 class="mt-4 font-display text-[2.5rem] leading-[1.05] text-ink sm:text-5xl lg:text-[3.5rem]">{SITE.author}</h1>
+          <h1 class="text-display-1 font-extrabold text-ink">{SITE.author}</h1>
+          <p class="mt-2 font-semibold text-ink">{SITE.authorRole}</p>
           <p class="mt-5 max-w-2xl text-[1.0625rem] leading-relaxed text-ink-60">{SITE.authorBio}</p>
-          <p class="mt-8 flex gap-6">
-            <a href="/" class="link-underline font-display text-2xl text-ink hover:text-clay">Latest ideas</a>
-            <a href="/contact/" class="link-underline font-display text-2xl text-ink hover:text-clay">Contact</a>
+          <p class="mt-8 flex flex-wrap gap-3">
+            <a href="/" class="btn btn-primary">Latest ideas</a>
+            <a href="/contact/" class="btn btn-outline">Contact</a>
           </p>
         </div>
       </div>

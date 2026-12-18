@@ -1,6 +1,7 @@
 import type { APIContext } from 'astro';
 import { SITE, CATEGORIES } from '../site';
 import { sitemapPins, categoryCounts } from '../lib/pins';
+import { articlePhotos } from '../lib/article';
 
 export const prerender = false;
 
@@ -11,13 +12,16 @@ export async function GET(context: APIContext) {
   const origin = (context.site ?? new URL(SITE.url)).origin;
   const [pins, counts] = await Promise.all([sitemapPins(), categoryCounts()]);
 
-  type Entry = { loc: string; lastmod?: string; image?: string };
+  type Entry = { loc: string; lastmod?: string; images?: string[] };
   const entries: Entry[] = [
     ...STATIC_PAGES.map((path) => ({ loc: origin + path })),
     { loc: `${origin}/author/${SITE.authorSlug}/` },
     ...CATEGORIES.filter((c) => counts.get(c.slug)).map((c) => ({ loc: `${origin}/category/${c.slug}/` })),
     // Image entries help Google Images, which matters for a visual pin site.
-    ...pins.map((p) => ({ loc: `${origin}/pin/${p.slug}/`, lastmod: p.updated_at, image: p.image_url })),
+    ...pins.map((p) => ({
+      loc: `${origin}/pin/${p.slug}/`, lastmod: p.updated_at,
+      images: [p.image_url, ...articlePhotos(p.content).map((photo) => photo.url)],
+    })),
   ];
 
   const xml = [
@@ -27,7 +31,7 @@ export async function GET(context: APIContext) {
       (e) =>
         `<url><loc>${escapeXml(e.loc)}</loc>` +
         (e.lastmod ? `<lastmod>${new Date(e.lastmod).toISOString()}</lastmod>` : '') +
-        (e.image ? `<image:image><image:loc>${escapeXml(e.image)}</image:loc></image:image>` : '') +
+        (e.images ?? []).map((image) => `<image:image><image:loc>${escapeXml(image)}</image:loc></image:image>`).join('') +
         '</url>'
     ),
     '</urlset>',

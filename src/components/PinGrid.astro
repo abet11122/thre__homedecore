@@ -6,15 +6,19 @@ interface Props {
   pins: Pin[];
   /** Load the first few images eagerly when the grid is above the fold. */
   eagerCount?: number;
+  /** Show the first pin larger. Needs enough pins to fill the space beside it. */
+  lead?: boolean;
+  /** 3 when the grid sits under a section heading, so levels aren't skipped. */
+  headingLevel?: 2 | 3;
   empty?: string;
 }
 
-const { pins, eagerCount = 0, empty = 'No pins here yet. Check back soon.' } = Astro.props;
+const { pins, eagerCount = 0, lead = false, headingLevel, empty = 'No ideas here yet. Check back soon.' } = Astro.props;
 ---
 
 {pins.length > 0 ? (
   <div class="pin-grid">
-    {pins.map((pin, i) => <PinCard pin={pin} eager={i < eagerCount} />)}
+    {pins.map((pin, i) => <PinCard pin={pin} eager={i < eagerCount} lead={lead && i === 0 && pins.length >= 5} headingLevel={headingLevel} />)}
   </div>
 ) : (
   <p class="pin-grid-empty">{empty}</p>
@@ -23,7 +27,20 @@ const { pins, eagerCount = 0, empty = 'No pins here yet. Check back soon.' } = A
 <style>
   /* Rows, not CSS columns: newest pins read left to right across the top, and the
      images loaded eagerly are the ones actually on screen first. */
-  .pin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); column-gap: 22px; align-items: start; }
-  @media (max-width: 600px) { .pin-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 14px; } }
-  .pin-grid-empty { padding: 80px 0; text-align: center; color: #686052; font-size: 16px; }
+  .pin-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  @media (min-width: 700px) { .pin-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; } }
+  @media (min-width: 1080px) { .pin-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; } }
+  .pin-grid-empty { padding: 56px 24px; border-radius: var(--radius); background: var(--mist); color: var(--muted); font-size: 17px; text-align: center; }
 </style>
+
+<script>
+  // The tapped photo grows into the post's cover (see the page transitions in global.css).
+  document.addEventListener('click', (event) => {
+    const image = (event.target as Element).closest('[data-pin-link]')?.querySelector('img');
+    if (image) image.style.setProperty('view-transition-name', 'cover');
+  });
+  // Coming back from the cache, the old name would clash with the next one.
+  window.addEventListener('pageshow', () => {
+    document.querySelectorAll<HTMLElement>('[data-pin-link] img').forEach((image) => image.style.removeProperty('view-transition-name'));
+  });
+</script>

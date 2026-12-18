@@ -1,9 +1,11 @@
 ﻿---
 import Layout from '../layouts/Layout.astro';
+import RoomHero from '../components/RoomHero.astro';
 import PinGrid from '../components/PinGrid.astro';
 import Pagination from '../components/Pagination.astro';
-import { SITE, CATEGORIES } from '../site';
+import { SITE, CATEGORIES, PRIMARY_CATEGORIES } from '../site';
 import { listPins, categoryCounts } from '../lib/pins';
+import { wallStyle } from '../lib/walls';
 import { cachePage, pageNumber, PAGE_SIZE } from '../lib/page';
 
 export const prerender = false;
@@ -16,7 +18,8 @@ const [{ pins, total }, counts] = await Promise.all([
 const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 if (page > totalPages) return Astro.redirect('/', 302);
 
-const boards = CATEGORIES.filter((c) => (counts.get(c.slug) ?? 0) > 0);
+// The hero shows the main rooms; the rest are listed under the posts once they have some.
+const moreRooms = CATEGORIES.filter((c) => !PRIMARY_CATEGORIES.includes(c) && (counts.get(c.slug) ?? 0) > 0);
 cachePage(Astro);
 ---
 
@@ -27,32 +30,38 @@ cachePage(Astro);
   image={pins[0]?.image_url}
   imageAlt={pins[0] ? pins[0].image_alt || pins[0].title : undefined}
 >
-  <section class="wrap pins-intro">
-    <p class="eyebrow">Fresh ideas for your home</p>
-    <h1>Cozy home ideas worth saving.</h1>
-    <p>Rooms, details and small changes for real homes. Tap any idea for the full story.</p>
-  </section>
-
-  {boards.length > 0 && (
-    <nav class="wrap board-chips" aria-label="Boards">
-      <a href="/" aria-current="page">All ideas</a>
-      {boards.map((c) => <a href={`/category/${c.slug}/`}>{c.name} <small>{counts.get(c.slug)}</small></a>)}
-    </nav>
+  {page === 1 ? <RoomHero counts={counts} /> : (
+    <header class="wrap later-page"><h1>Home decor ideas, page {page}</h1></header>
   )}
 
-  <section class="wrap" aria-label="Latest pins">
-    <PinGrid pins={pins} eagerCount={page === 1 ? 5 : 0} empty="The first ideas are on their way. Check back soon." />
+  <section class="wrap latest" aria-labelledby={page === 1 ? 'latest' : undefined} aria-label={page > 1 ? 'Ideas' : undefined}>
+    {page === 1 && pins.length > 0 && <div class="list-head"><h2 id="latest">Latest ideas</h2><a href="/search/">Search all {total}</a></div>}
+    {page === 1 && pins.length === 0 && <h2 id="latest" class="sr-only">Latest ideas</h2>}
+    <PinGrid pins={pins} lead={page === 1} eagerCount={page === 1 ? 0 : 4} headingLevel={page === 1 ? 3 : 2} empty="The first ideas are on their way. Check back soon." />
     <Pagination page={page} totalPages={totalPages} href={(n) => (n === 1 ? '/' : `/?page=${n}`)} />
   </section>
+
+  {moreRooms.length > 0 && (
+    <nav class="wrap more-rooms" aria-labelledby="more-rooms">
+      <h2 id="more-rooms">More to explore</h2>
+      <ul>
+        {moreRooms.map((c) => <li><a class="wall" href={`/category/${c.slug}/`} style={wallStyle(c.slug)}>{c.name}<small>{counts.get(c.slug)}</small></a></li>)}
+      </ul>
+    </nav>
+  )}
 </Layout>
 
 <style>
-  .pins-intro { padding-block: 48px 28px; text-align: center; }
-  .pins-intro h1 { margin-top: 12px; font-family: 'Playfair Display', Georgia, serif; font-size: clamp(32px, 5vw, 54px); line-height: 1.1; letter-spacing: -.02em; color: #303a2e; }
-  .pins-intro p:not(.eyebrow) { margin: 14px auto 0; max-width: 520px; color: #686052; font-size: 16px; line-height: 1.7; }
-  .board-chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 24px; scrollbar-width: thin; }
-  .board-chips a { flex-shrink: 0; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; padding: 0 16px; border: 1px solid #d7cdbf; border-radius: 999px; font-size: 13px; color: #3a4135; }
-  .board-chips a:hover { background: #e7e7dc; }
-  .board-chips a[aria-current='page'] { background: #344b3c; border-color: #344b3c; color: #fff; }
-  .board-chips small { color: inherit; opacity: .6; }
+  .later-page { padding-top: 56px; }
+  .later-page h1 { font-size: clamp(32px, 4.4vw, 52px); line-height: 1.05; }
+  .latest { padding-top: 56px; }
+  .later-page + .latest { padding-top: 28px; }
+  .more-rooms { margin-top: 88px; }
+  .more-rooms h2 { margin-bottom: 20px; font-size: clamp(26px, 3vw, 36px); line-height: 1.1; }
+  .more-rooms ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 2px; overflow: hidden; border-radius: var(--radius); }
+  .more-rooms a { display: flex; min-height: 92px; align-items: end; justify-content: space-between; padding: 16px; font-family: var(--font-display); font-size: 21px; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; }
+  .more-rooms small { font-family: var(--font-body); font-size: 14px; font-weight: 500; letter-spacing: 0; }
+  .more-rooms a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+  .more-rooms a:focus-visible { outline-offset: -5px; }
+  @media (max-width: 699px) { .latest { padding-top: 40px; } .more-rooms { margin-top: 56px; } .more-rooms ul { grid-template-columns: 1fr 1fr; } .more-rooms a { font-size: 18px; } }
 </style>

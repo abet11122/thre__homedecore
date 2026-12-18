@@ -1,0 +1,138 @@
+---
+import { PRIMARY_CATEGORIES } from '../site';
+import { localImageSource } from '../lib/stockImages';
+import { wallStyle } from '../lib/walls';
+
+/*
+  The top of the home page: a wall with a photo on it and a paint chip for each
+  room. Pointing at a chip rolls that room's colour across the wall.
+*/
+interface Props {
+  /** Published posts per room. */
+  counts: Map<string, number>;
+}
+
+const { counts } = Astro.props;
+const at = (src: string, width: number) => src.replace(/\.webp$/, `-${width}.webp`);
+const rooms = PRIMARY_CATEGORIES.map((c) => ({
+  ...c,
+  href: `/category/${c.slug}/`,
+  photo: localImageSource(c.image),
+  count: counts.get(c.slug) ?? 0,
+}));
+const [first] = rooms;
+const srcset = (photo: string) => `${at(photo, 480)} 480w, ${at(photo, 960)} 960w`;
+---
+
+<section class="hero wall" style={wallStyle(first.slug)} data-hero>
+  <div class="hero-roll" data-roll aria-hidden="true"></div>
+
+  <div class="wrap hero-main">
+    <div class="hero-copy">
+      <h1>Cozy home ideas worth saving.</h1>
+      <p>Real rooms, small changes, and why each look works. Pick a room and start with one corner.</p>
+      <form class="hero-search" action="/search/" method="get" role="search">
+        <label class="sr-only" for="hero-q">Search ideas</label>
+        <input id="hero-q" name="q" type="search" placeholder="Small bedroom, open shelves…" autocomplete="off" />
+        <button type="submit">Search</button>
+      </form>
+    </div>
+
+    <a class="hero-photo" href={first.href} data-photo-link>
+      <img src={at(first.photo, 960)} srcset={srcset(first.photo)} sizes="(min-width: 900px) 420px, 88vw" alt="" width="960" height="1200" fetchpriority="high" data-photo />
+      <span class="hero-label"><span data-name>{first.name}</span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg></span>
+    </a>
+  </div>
+
+  <nav class="wrap deck" aria-label="Pick a room">
+    {rooms.map((room) => (
+      <a class="chip" href={room.href} style={wallStyle(room.slug)} data-chip data-name={room.name} data-src={at(room.photo, 960)} data-srcset={srcset(room.photo)}>
+        <span class="chip-paint"></span>
+        <span class="chip-label">{room.name}{room.count > 0 && <small>{room.count} {room.count === 1 ? 'idea' : 'ideas'}</small>}</span>
+      </a>
+    ))}
+  </nav>
+</section>
+
+<style>
+  .hero { position: relative; isolation: isolate; overflow: hidden; transition: color 300ms; }
+  .hero-roll { position: absolute; inset: 0; z-index: -1; clip-path: inset(0 100% 0 0); }
+  .hero-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 420px); align-items: center; gap: 64px; padding-block: 64px 40px; }
+  .hero-copy h1 { max-width: 11ch; font-size: clamp(44px, 7.2vw, 96px); font-weight: 800; line-height: .94; letter-spacing: -.04em; }
+  .hero-copy p { max-width: 42ch; margin-top: 24px; font-size: clamp(17px, 1.5vw, 20px); line-height: 1.5; }
+  .hero-search { display: flex; max-width: 460px; margin-top: 32px; padding: 5px; border-radius: var(--radius); background: #fff; }
+  .hero-search:focus-within { outline: 3px solid var(--on-wall); outline-offset: 3px; }
+  .hero-search input { flex: 1; min-width: 0; min-height: 46px; padding: 0 14px; border: 0; background: none; color: var(--ink); font-size: 17px; outline: none; box-shadow: none; }
+  .hero-search input::placeholder { color: var(--muted); }
+  .hero-search button { min-height: 46px; padding: 0 22px; border-radius: 4px; background: var(--ink); color: #fff; font-weight: 600; }
+  .hero-search button:hover { background: #3a3e38; }
+
+  .hero-photo { display: block; overflow: hidden; border-radius: 4px; background: #fff; color: var(--ink); box-shadow: 0 2px 4px rgb(0 0 0 / .2), 0 28px 48px -16px rgb(0 0 0 / .45); }
+  .hero-photo img { width: 100%; aspect-ratio: 5 / 5.6; object-fit: cover; }
+  .hero-label { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px 16px; font-family: var(--font-display); font-size: 22px; font-weight: 700; letter-spacing: -.02em; }
+  .hero-label svg { transition: transform 300ms var(--out); }
+  .hero-photo:hover .hero-label svg { transform: translateX(5px); }
+
+  .deck { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+  .chip { display: block; overflow: hidden; border: 4px solid #fff; border-bottom: 0; border-radius: 4px 4px 0 0; background: #fff; color: var(--ink); transform: translateY(16px); transition: transform 420ms var(--out); }
+  .chip-paint { display: block; height: 60px; background: var(--wall); }
+  .chip-label { display: flex; flex-direction: column; min-height: 76px; padding: 10px 8px 24px; font-size: 15px; font-weight: 600; line-height: 1.25; }
+  .chip-label small { color: var(--muted); font-size: 13px; font-weight: 400; }
+  .chip:is(:hover, :focus-visible) { transform: none; }
+
+  @media (max-width: 899px) {
+    .hero-main { grid-template-columns: minmax(0, 1fr); gap: 32px; padding-block: 40px 32px; }
+    .hero-copy h1 { font-size: clamp(44px, 13.5vw, 76px); }
+    .hero-copy p { margin-top: 16px; }
+    .hero-search { margin-top: 24px; }
+    .hero-photo img { aspect-ratio: 5 / 4; }
+    /* Chips slide under the thumb instead of shrinking. */
+    .deck { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 124px; overflow-x: auto; overscroll-behavior-x: contain; scroll-padding-inline: 20px; scroll-snap-type: x proximity; scrollbar-width: none; }
+    .deck::-webkit-scrollbar { display: none; }
+    .chip { scroll-snap-align: start; transform: none; }
+    .chip-label { padding-bottom: 14px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .chip { transform: none; } }
+</style>
+
+<script>
+  const hero = document.querySelector<HTMLElement>('[data-hero]')!;
+  const roll = hero.querySelector<HTMLElement>('[data-roll]')!;
+  const photo = hero.querySelector<HTMLImageElement>('[data-photo]')!;
+  const link = hero.querySelector<HTMLAnchorElement>('[data-photo-link]')!;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  let current = hero.style.getPropertyValue('--wall');
+
+  function paint(chip: HTMLElement) {
+    const color = chip.style.getPropertyValue('--wall');
+    if (color === current) return;
+    current = color;
+
+    roll.getAnimations().forEach((animation) => animation.finish());
+    roll.style.background = color;
+    hero.style.setProperty('--on-wall', chip.style.getPropertyValue('--on-wall'));
+    const rolling = roll.animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0)' }], {
+      duration: calm.matches ? 0 : 700,
+      easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+    });
+    rolling.onfinish = () => hero.style.setProperty('--wall', color);
+
+    hero.querySelector('[data-name]')!.textContent = chip.dataset.name!;
+    link.href = (chip as HTMLAnchorElement).href;
+    const next = new Image();
+    next.sizes = photo.sizes;
+    next.srcset = chip.dataset.srcset!;
+    next.src = chip.dataset.src!;
+    next.decode().then(() => {
+      if (color !== current) return;
+      photo.srcset = next.srcset;
+      photo.src = next.src;
+    }, () => {});
+  }
+
+  hero.querySelectorAll<HTMLElement>('[data-chip]').forEach((chip) => {
+    // Touch goes straight to the room; only a mouse or the keyboard previews it.
+    chip.addEventListener('pointerenter', (event) => event.pointerType === 'mouse' && paint(chip));
+    chip.addEventListener('focus', () => paint(chip));
+  });
+</script>

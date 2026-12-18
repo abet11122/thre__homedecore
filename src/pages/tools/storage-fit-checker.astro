@@ -10,7 +10,6 @@ import Breadcrumbs from '../../components/Breadcrumbs.astro';
   <div class="wrap fit-page">
     <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Storage fit checker' }]} />
     <header>
-      <p class="eyebrow">Practical tool</p>
       <h1>Will that organizer fit?</h1>
       <p>Compare the clear space you measured with a product's <strong>outside</strong> dimensions. Use the same unit for every number. This calculation is a first check, not a replacement for a physical fit test.</p>
     </header>
@@ -94,18 +93,18 @@ import Breadcrumbs from '../../components/Breadcrumbs.astro';
 <style>
   .fit-page { max-width: 840px; padding-block: 3rem 5rem; }
   header { margin: 2rem 0; }
-  h1 { margin-top: .8rem; font-family: 'Playfair Display', Georgia, serif; font-size: clamp(2.4rem, 6vw, 4rem); line-height: 1.1; color: #344b3c; }
-  header > p:last-child, .fit-notes p { max-width: 42rem; margin-top: 1rem; line-height: 1.75; color: #615e55; }
+  h1 { margin-top: .8rem; font-size: clamp(2.2rem, 5vw, 3.75rem); font-weight: 800; line-height: 1; letter-spacing: -.035em; }
+  header > p:last-child, .fit-notes p { max-width: 42rem; margin-top: 1rem; line-height: 1.75; color: var(--muted); }
   .fit-form { display: grid; gap: 1.5rem; }
-  fieldset { border: 1px solid #dfd9ce; padding: 1.25rem; }
-  legend, h2 { font-family: 'Playfair Display', Georgia, serif; font-size: 1.4rem; color: #344b3c; }
-  fieldset > p { color: #615e55; margin: .5rem 0 1rem; line-height: 1.6; }
+  fieldset { border: 1px solid var(--line); padding: 1.25rem; }
+  legend, h2 { font-family: var(--font-display); font-size: 1.4rem; font-weight: 700; color: var(--ink); }
+  fieldset > p { color: var(--muted); margin: .5rem 0 1rem; line-height: 1.6; }
   .fit-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
-  label { display: grid; gap: .45rem; color: #344b3c; font-weight: 600; }
-  input, select { width: 100%; min-height: 44px; border: 1px solid #a9a69d; border-radius: 2px; padding: .5rem .7rem; background: white; color: #252d26; }
+  label { display: grid; gap: .45rem; color: var(--ink); font-weight: 600; }
+  input, select { width: 100%; min-height: 44px; border: 1px solid #8b9088; border-radius: 2px; padding: .5rem .7rem; background: white; color: var(--ink); }
   .unit-label { max-width: 13rem; }
   button { justify-self: start; }
-  .fit-result { padding: 1.5rem; background: #e8ece2; border-left: 3px solid #344b3c; }
+  .fit-result { padding: 1.5rem; border-radius: var(--radius); background: #e3ede6; }
   .fit-result :global(ul), .fit-notes ul { margin: 1rem 0; padding-left: 1.5rem; list-style: disc; line-height: 1.8; }
   .fit-result :global(p) { line-height: 1.6; }
   .fit-notes { margin-top: 3rem; }

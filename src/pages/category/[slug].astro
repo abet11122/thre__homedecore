@@ -5,6 +5,7 @@ import PinGrid from '../../components/PinGrid.astro';
 import Pagination from '../../components/Pagination.astro';
 import { SITE, categoryBySlug } from '../../site';
 import { listPins } from '../../lib/pins';
+import { wallStyle } from '../../lib/walls';
 import { cachePage, pageNumber, PAGE_SIZE } from '../../lib/page';
 
 export const prerender = false;
@@ -50,15 +51,19 @@ cachePage(Astro);
   imageAlt={pins[0] ? pins[0].image_alt || pins[0].title : undefined}
   schemas={[listSchema]}
   noindex={total === 0}
+  wall={category.slug}
 >
-  <div class="wrap board-page">
-    <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: category.name }]} />
-    <header class="board-head">
-      <p class="eyebrow">{total} {total === 1 ? 'idea' : 'ideas'}</p>
+  <header class="wall" style={wallStyle(category.slug)}>
+    <div class="wrap board-head">
+      <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: category.name }]} />
       <h1>{heading}</h1>
       <p>{category.blurb}</p>
-    </header>
-    <PinGrid pins={pins} eagerCount={page === 1 ? 5 : 0} />
+    </div>
+  </header>
+
+  <div class="wrap board-list">
+    {total > 0 && <p class="board-count">{total} {total === 1 ? 'idea' : 'ideas'}{page > 1 && `, page ${page}`}</p>}
+    <PinGrid pins={pins} lead={page === 1} eagerCount={page === 1 ? 4 : 0} empty={`The first ${category.name.toLowerCase()} ideas are on their way. Check back soon.`} />
     <Pagination
       page={page}
       totalPages={totalPages}
@@ -68,8 +73,10 @@ cachePage(Astro);
 </Layout>
 
 <style>
-  .board-page { padding-block: 24px 40px; }
-  .board-head { padding-block: 24px 32px; max-width: 640px; }
-  .board-head h1 { margin-top: 8px; font-family: 'Playfair Display', Georgia, serif; font-size: clamp(32px, 5vw, 52px); line-height: 1.1; color: #303a2e; }
-  .board-head p:not(.eyebrow) { margin-top: 12px; color: #686052; font-size: 16px; line-height: 1.7; }
+  .board-head { padding-block: 24px 56px; }
+  .board-head h1 { max-width: 14ch; margin-top: 56px; font-size: clamp(42px, 7vw, 92px); font-weight: 800; line-height: .94; letter-spacing: -.04em; }
+  .board-head p { max-width: 54ch; margin-top: 22px; font-size: clamp(17px, 1.5vw, 20px); line-height: 1.5; }
+  .board-list { padding-top: 40px; }
+  .board-count { margin-bottom: 16px; color: var(--muted); }
+  @media (max-width: 699px) { .board-head { padding-block: 16px 36px; } .board-head h1 { margin-top: 32px; } .board-list { padding-top: 24px; } }
 </style>

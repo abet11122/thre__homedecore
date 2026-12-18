@@ -1,11 +1,15 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import Breadcrumbs from '../../components/Breadcrumbs.astro';
+import PhotoViewer from '../../components/PhotoViewer.astro';
 import PinGrid from '../../components/PinGrid.astro';
-import { categoryName, tagLabel, tagSlug, formatDate } from '../../site';
-import { getPinBySlug, relatedPins, paragraphs } from '../../lib/pins';
+import PostArticle from '../../components/PostArticle.astro';
+import { categoryName, tagLabel, tagSlug, formatDate, readingTime } from '../../site';
+import { getPinBySlug, relatedPins } from '../../lib/pins';
+import { articlePhotos, articleText, countWords, isLongEnough } from '../../lib/article';
 import { cachePage } from '../../lib/page';
 import { imageUrl, imageSrcset } from '../../lib/images';
+import { wallStyle } from '../../lib/walls';
 
 export const prerender = false;
 
@@ -15,10 +19,15 @@ if (!pin) {
 }
 
 const related = await relatedPins(pin);
-const body = paragraphs(pin.content);
+const room = categoryName(pin.category);
 const published = pin.published_at ?? pin.created_at;
-const width = pin.image_width ?? 1000;
-const height = pin.image_height ?? 1500;
+const text = articleText(pin.content);
+const words = countWords(text);
+const photos = [{ url: pin.image_url, alt: pin.image_alt || pin.title }, ...articlePhotos(pin.content)];
+const facts = [
+  photos.length > 1 && `${photos.length} photos`,
+  words >= 250 && `${readingTime(text)} min read`,
+].filter(Boolean);
 cachePage(Astro, 600);
 ---
 
@@ -29,96 +38,101 @@ cachePage(Astro, 600);
   imageAlt={pin.image_alt || pin.title}
   imageWidth={pin.image_width ?? undefined}
   imageHeight={pin.image_height ?? undefined}
+  photos={photos.slice(1).map((photo) => photo.url)}
   type="article"
   publishDate={published}
   updatedDate={pin.updated_at}
-  section={categoryName(pin.category)}
+  section={room}
   keywords={pin.tags}
-  noindex={!pin.indexable}
+  words={words || undefined}
+  noindex={!isLongEnough(pin)}
+  wall={pin.category}
 >
-  <div class="wrap pin-page">
-    <Breadcrumbs
-      items={[
-        { label: 'Home', href: '/' },
-        { label: categoryName(pin.category), href: `/category/${pin.category}/` },
-        { label: pin.title },
-      ]}
-    />
+  <article class="post" style={wallStyle(pin.category)}>
+    <div class="post-crumbs wall">
+      <Breadcrumbs
+        items={[
+          { label: 'Home', href: '/' },
+          { label: room, href: `/category/${pin.category}/` },
+          { label: pin.title },
+        ]}
+      />
+    </div>
 
-    <article class="pin-detail">
-      <figure class="pin-detail-image" style={`aspect-ratio: ${width} / ${height}`}>
-        <img src={imageUrl(pin.image_url, 960)} srcset={imageSrcset(pin.image_url)} sizes="(min-width: 800px) 45vw, 100vw" alt={pin.image_alt || pin.title} width={width} height={height} loading="eager" fetchpriority="high" />
-      </figure>
+    <button type="button" class="post-cover" data-view="0" aria-label={`Enlarge photo: ${photos[0].alt}`}>
+      <img src={imageUrl(pin.image_url, 960)} srcset={imageSrcset(pin.image_url)} sizes="(min-width: 900px) 440px, 100vw" alt={photos[0].alt} width={pin.image_width ?? 1000} height={pin.image_height ?? 1500} loading="eager" fetchpriority="high" />
+    </button>
 
-      <div class="pin-detail-copy">
-        <a class="eyebrow" href={`/category/${pin.category}/`}>{categoryName(pin.category)}</a>
-        <h1>{pin.title}</h1>
-        <p class="pin-detail-lede">{pin.description}</p>
-
-        <div class="pin-actions">
-          <button type="button" class="pin-save js-pin" data-media={pin.image_url} data-description={`${pin.title} — ${pin.description}`}>
-            Save to Pinterest
-          </button>
-          {pin.link && (
-            <a class="pin-visit" href={pin.link} rel="nofollow sponsored noopener" target="_blank">Visit ↗</a>
-          )}
-        </div>
-        {pin.link && <p class="pin-disclosure">This link may earn us a commission. <a href="/disclosure/">Disclosure</a></p>}
-
-        {body.length > 0 && <div class="pin-body">{body.map((p) => <p>{p}</p>)}</div>}
-
-        {pin.tags.length > 0 && (
-          <ul class="pin-tags" aria-label="Tags">
-            {pin.tags.map((t) => <li><a href={`/search/?q=${encodeURIComponent(t)}`} rel="nofollow">{tagLabel(tagSlug(t))}</a></li>)}
-          </ul>
-        )}
-
-        <p class="pin-date">Added <time datetime={published}>{formatDate(new Date(published))}</time></p>
+    <header class="post-copy wall">
+      <h1>{pin.title}</h1>
+      <p class="post-lede">{pin.description}</p>
+      <div class="post-actions">
+        <button type="button" class="btn btn-primary" data-save={pin.image_url}>
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="#e60023" d="M12 2a10 10 0 0 0-3.65 19.31c-.09-.79-.17-2 .03-2.86l1.17-4.97s-.3-.6-.3-1.48c0-1.39.81-2.43 1.81-2.43.86 0 1.27.64 1.27 1.41 0 .86-.55 2.14-.83 3.33-.24.99.5 1.8 1.48 1.8 1.77 0 3.13-1.87 3.13-4.57 0-2.39-1.72-4.06-4.17-4.06-2.84 0-4.51 2.13-4.51 4.33 0 .86.33 1.78.74 2.28.08.1.09.19.07.29l-.28 1.13c-.04.18-.15.22-.34.13-1.25-.58-2.03-2.4-2.03-3.87 0-3.15 2.29-6.04 6.6-6.04 3.46 0 6.16 2.47 6.16 5.77 0 3.44-2.17 6.21-5.18 6.21-1.01 0-1.96-.53-2.29-1.15l-.62 2.38c-.23.87-.83 1.96-1.24 2.62A10 10 0 1 0 12 2Z" /></svg>
+          Save to Pinterest
+        </button>
+        {pin.link && <a class="btn btn-outline" href={pin.link} rel="nofollow sponsored noopener" target="_blank">Visit the product<span class="sr-only"> (opens in a new tab)</span></a>}
       </div>
-    </article>
+      {pin.link && <p class="post-note">This link may earn us a commission. <a href="/disclosure/">Disclosure</a></p>}
+      <p class="post-facts"><time datetime={published}>{formatDate(new Date(published))}</time>{facts.map((fact) => <span>{fact}</span>)}</p>
+    </header>
 
-    {related.length > 0 && (
-      <section class="pin-related" aria-labelledby="related-title">
-        <h2 id="related-title">More {categoryName(pin.category).toLowerCase()} ideas</h2>
-        <PinGrid pins={related} />
-      </section>
-    )}
-  </div>
+    <div class="post-text">
+      {pin.content && <PostArticle content={pin.content} title={pin.title} />}
+      {pin.tags.length > 0 && (
+        <ul class="post-tags" aria-label="Tags">
+          {pin.tags.map((t) => <li><a href={`/search/?q=${encodeURIComponent(t)}`} rel="nofollow">{tagLabel(tagSlug(t))}</a></li>)}
+        </ul>
+      )}
+    </div>
+  </article>
+
+  <PhotoViewer photos={photos} title={`${pin.title}. ${pin.description}`} />
+
+  {related.length > 0 && (
+    <section class="wrap post-related" aria-labelledby="related-title">
+      <div class="list-head">
+        <h2 id="related-title">More {room.toLowerCase()} ideas</h2>
+        <a href={`/category/${pin.category}/`}>See all</a>
+      </div>
+      <PinGrid pins={related} headingLevel={3} />
+    </section>
+  )}
 </Layout>
 
 <style>
-  .pin-page { padding-block: 24px 40px; }
-  .pin-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; margin-top: 24px; align-items: start; }
-  .pin-detail-image { margin: 0; overflow: hidden; border-radius: 20px; background: #ece6dc; max-height: 85vh; }
-  .pin-detail-image img { display: block; width: 100%; height: 100%; object-fit: cover; }
-  .pin-detail-copy h1 { margin-top: 10px; font-family: 'Playfair Display', Georgia, serif; font-size: clamp(28px, 4vw, 44px); line-height: 1.15; letter-spacing: -.02em; color: #303a2e; }
-  .pin-detail-lede { margin-top: 16px; font-size: 18px; line-height: 1.7; color: #4d5346; }
-  .pin-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
-  .pin-save, .pin-visit { min-height: 48px; display: inline-flex; align-items: center; padding: 0 22px; border-radius: 999px; font-size: 14px; font-weight: 600; }
-  .pin-save { background: #e60023; color: #fff; }
-  .pin-save:hover { background: #c8001e; }
-  .pin-visit { border: 1px solid #d7cdbf; color: #344b3c; }
-  .pin-visit:hover { background: #e7e7dc; }
-  .pin-disclosure { margin-top: 10px; font-size: 12px; color: #7c816f; }
-  .pin-disclosure a { text-decoration: underline; }
-  .pin-body { margin-top: 28px; font-size: 16px; line-height: 1.85; color: #3f4539; }
-  .pin-body p + p { margin-top: 1em; }
-  .pin-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px; }
-  .pin-tags a { display: inline-flex; min-height: 36px; align-items: center; padding: 0 12px; border-radius: 999px; background: #eeefe5; font-size: 13px; color: #3a4135; }
-  .pin-date { margin-top: 24px; font-size: 13px; color: #7c816f; }
-  .pin-related { margin-top: 64px; }
-  .pin-related h2 { margin-bottom: 24px; font-family: 'Playfair Display', Georgia, serif; font-size: 28px; color: #303a2e; }
-  @media (max-width: 800px) { .pin-detail { grid-template-columns: 1fr; gap: 24px; } }
-</style>
+  .post { display: grid; grid-template-columns: 20px minmax(0, 1fr) 20px; }
+  .post > * { grid-column: 2; }
+  /* The painted wall, behind everything up to the article. */
+  .post::before { content: ''; grid-area: 1 / 1 / span 3 / -1; background: var(--wall); }
+  .post-crumbs { grid-row: 1; padding-block: 10px; }
+  .post-cover { position: relative; z-index: 1; grid-row: 2; align-self: start; width: 100%; overflow: hidden; border-radius: 4px; background: var(--mist); box-shadow: 0 2px 4px rgb(0 0 0 / .18), 0 28px 48px -18px rgb(0 0 0 / .42); cursor: zoom-in; }
+  .post-cover img { width: 100%; max-height: 72svh; object-fit: cover; view-transition-name: cover; }
+  .post-copy { grid-row: 3; padding-block: 32px 40px; }
+  .post-text { grid-row: 4; padding-top: 36px; }
 
-<script is:inline>
-  document.querySelectorAll('.js-pin').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      var url =
-        'https://pinterest.com/pin/create/button/?url=' + encodeURIComponent(window.location.href) +
-        '&media=' + encodeURIComponent(btn.dataset.media) +
-        '&description=' + encodeURIComponent(btn.dataset.description);
-      window.open(url, 'pinterest', 'width=750,height=600,noopener');
-    });
-  });
-</script>
+  .post h1 { font-size: clamp(35px, 4.9vw, 68px); font-weight: 800; line-height: .99; letter-spacing: -.035em; overflow-wrap: break-word; }
+  .post-lede { max-width: 50ch; margin-top: 18px; font-size: clamp(18px, 1.6vw, 21px); line-height: 1.5; }
+  .post-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
+  .post-note { margin-top: 12px; font-size: 14px; }
+  .post-note a { text-decoration: underline; text-underline-offset: 3px; }
+  .post-facts { display: flex; flex-wrap: wrap; margin-top: 26px; font-size: 15px; }
+  .post-facts span::before { content: ''; display: inline-block; width: 3px; height: 3px; margin: 0 10px 4px; border-radius: 50%; background: currentColor; }
+  .post-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 40px; }
+  .post-tags:first-child { margin-top: 0; }
+  .post-tags a { display: inline-flex; min-height: 40px; align-items: center; padding: 0 14px; border-radius: var(--radius); background: var(--mist); color: var(--ink); font-size: 15px; }
+  .post-tags a:hover { background: var(--wall); color: var(--on-wall); }
+  .post-related { margin-top: 64px; }
+
+  @media (min-width: 900px) {
+    /* Same outer edges as .wrap. The photo hangs on the wall and reaches past it, over the white page. */
+    .post { --cover: clamp(340px, 35vw, 440px); --edge: 48px; grid-template-columns: minmax(var(--edge), 1fr) minmax(0, calc(1216px - var(--cover))) var(--cover) minmax(var(--edge), 1fr); grid-template-rows: auto auto 1fr; }
+    .post::before { grid-row: 1 / span 2; }
+    .post-crumbs { padding-block: 24px 0; }
+    .post-cover { grid-area: 1 / 3 / span 3; margin-top: 40px; }
+    .post-cover img { max-height: 80vh; }
+    .post-copy { grid-row: 2; align-self: start; padding: 48px 64px 64px 0; }
+    .post-text { grid-row: 3; padding: 56px 64px 0 0; }
+    .post-related { margin-top: 104px; }
+  }
+</style>

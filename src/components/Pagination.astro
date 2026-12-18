@@ -11,15 +11,15 @@ const { page, totalPages, href } = Astro.props;
 
 {totalPages > 1 && (
   <nav class="pagination" aria-label="Pages">
-    {page > 1 ? <a href={href(page - 1)} rel="prev">← Newer</a> : <span />}
+    {page > 1 ? <a class="btn btn-outline" href={href(page - 1)} rel="prev">Newer</a> : <span />}
     <span class="pagination-count">Page {page} of {totalPages}</span>
-    {page < totalPages ? <a href={href(page + 1)} rel="next">Older →</a> : <span />}
+    {page < totalPages ? <a class="btn btn-outline" href={href(page + 1)} rel="next">Older</a> : <span />}
   </nav>
 )}
 
 <style>
-  .pagination { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 40px; padding-top: 20px; border-top: 1px solid #ddd5c8; font-size: 14px; }
-  .pagination a { min-height: 44px; display: inline-flex; align-items: center; padding: 0 18px; border: 1px solid #d7cdbf; border-radius: 3px; color: #344b3c; }
-  .pagination a:hover { background: #e7e7dc; }
-  .pagination-count { color: #686052; }
+  .pagination { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; margin-top: 48px; }
+  .pagination a { justify-self: start; }
+  .pagination a[rel='next'] { justify-self: end; }
+  .pagination-count { color: var(--muted); font-size: 15px; font-variant-numeric: tabular-nums; }
 </style>

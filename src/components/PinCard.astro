@@ -1,47 +1,77 @@
 ---
 import { categoryName } from '../site';
 import type { Pin } from '../lib/pins';
+import { articlePhotos } from '../lib/article';
 import { imageUrl, imageSrcset } from '../lib/images';
+import { wallStyle } from '../lib/walls';
 
 interface Props {
   pin: Pin;
   eager?: boolean;
+  /** The newest post on the home page, shown larger. */
+  lead?: boolean;
+  headingLevel?: 2 | 3;
 }
 
-const { pin, eager = false } = Astro.props;
-// Pins default to Pinterest's 2:3 shape until the agent reports real dimensions.
-const width = pin.image_width ?? 1000;
-const height = pin.image_height ?? 1500;
+const { pin, eager = false, lead = false, headingLevel = 2 } = Astro.props;
+const Heading = headingLevel === 3 ? 'h3' : 'h2';
+const photos = articlePhotos(pin.content).length + 1;
 ---
 
-<article class="pin-card">
-  <a href={`/pin/${pin.slug}/`} class="pin-card-link">
-    <div class="pin-card-image" style={`aspect-ratio: ${width} / ${height}`}>
+<article class:list={['pin-card', { 'is-lead': lead }]} style={wallStyle(pin.category)}>
+  <a href={`/pin/${pin.slug}/`} data-pin-link>
+    <div class="pin-card-image">
       <img
-        src={imageUrl(pin.image_url, 640)}
+        src={imageUrl(pin.image_url, lead ? 960 : 640)}
         srcset={imageSrcset(pin.image_url)}
-        sizes="(min-width: 1200px) 280px, (min-width: 600px) 33vw, 50vw"
+        sizes={lead ? '(min-width: 1080px) 600px, (min-width: 700px) 64vw, 92vw' : '(min-width: 1080px) 300px, (min-width: 700px) 32vw, 46vw'}
         alt={pin.image_alt || pin.title}
-        width={width}
-        height={height}
+        width={pin.image_width ?? 1000}
+        height={pin.image_height ?? 1500}
         loading={eager ? 'eager' : 'lazy'}
         decoding="async"
         fetchpriority={eager ? 'high' : 'auto'}
       />
     </div>
-    <p class="pin-card-category">{categoryName(pin.category)}</p>
-    <h2 class="pin-card-title">{pin.title}</h2>
+    <div class="pin-card-label">
+      <Heading class="pin-card-title">{pin.title}</Heading>
+      {lead && <p class="pin-card-text">{pin.description}</p>}
+      <p class="pin-card-meta">
+        <span><i class="swatch"></i>{categoryName(pin.category)}</span>
+        {photos > 1 && <span>{photos} photos</span>}
+      </p>
+    </div>
   </a>
 </article>
 
 <style>
-  .pin-card { min-width: 0; margin-bottom: 26px; }
-  .pin-card-link { display: block; }
-  .pin-card-image { overflow: hidden; border-radius: 14px; background: #ece6dc; }
-  .pin-card-image img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 400ms ease; }
-  .pin-card-link:hover img { transform: scale(1.03); }
-  .pin-card-link:focus-visible .pin-card-image { outline: 3px solid #344b3c; outline-offset: 3px; }
-  .pin-card-category { margin-top: 10px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #6a705e; }
-  .pin-card-title { margin-top: 4px; font-family: 'Playfair Display', Georgia, serif; font-size: 17px; line-height: 1.3; color: #303a2e; }
-  .pin-card-link:hover .pin-card-title { color: #344b3c; text-decoration: underline; text-underline-offset: 3px; }
+  /* Built like a paint chip: picture on top, plain label underneath. */
+  .pin-card { min-width: 0; }
+  .pin-card > a { display: flex; height: 100%; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; transition: border-color 200ms; }
+  .pin-card-image { overflow: hidden; aspect-ratio: 3 / 4; background: var(--mist); }
+  .pin-card-image img { width: 100%; height: 100%; object-fit: cover; transition: transform 900ms var(--out); }
+  .pin-card-label { display: flex; flex: 1; flex-direction: column; justify-content: space-between; gap: 12px; padding: 14px 16px 16px; }
+  .pin-card-title { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; font-size: 18px; line-height: 1.2; text-wrap: pretty; overflow-wrap: break-word; }
+  .pin-card-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; color: var(--muted); font-size: 14px; line-height: 1.4; }
+  .pin-card-meta .swatch { margin-right: 7px; }
+  .pin-card > a:hover { border-color: var(--wall); }
+  .pin-card > a:hover img { transform: scale(1.035); }
+
+  @media (min-width: 700px) {
+    .is-lead { grid-area: span 2 / span 2; }
+    .is-lead .pin-card-image { position: relative; flex: 1; aspect-ratio: auto; min-height: 420px; }
+    .is-lead .pin-card-image img { position: absolute; inset: 0; }
+    .is-lead .pin-card-label { flex: none; padding: 20px 24px 24px; }
+    .is-lead .pin-card-title { font-size: clamp(26px, 2.7vw, 36px); line-height: 1.08; letter-spacing: -.03em; }
+  }
+  .pin-card-text { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--muted); font-size: 16px; line-height: 1.5; }
+  @media (max-width: 699px) {
+    .pin-card-label { gap: 8px; padding: 10px 12px 12px; }
+    .pin-card-title { font-size: 16px; }
+    .pin-card-meta { font-size: 13px; }
+    .is-lead { grid-column: 1 / -1; }
+    .is-lead .pin-card-image { aspect-ratio: 1; }
+    .is-lead .pin-card-label { padding: 16px; }
+    .is-lead .pin-card-title { font-size: 25px; line-height: 1.1; }
+  }
 </style>

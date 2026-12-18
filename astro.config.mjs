@@ -1,5 +1,5 @@
 // @ts-check
-import { defineConfig, envField } from 'astro/config';
+import { defineConfig, envField, fontProviders } from 'astro/config';
 import vercel from '@astrojs/vercel';
 import { SITE } from './src/site.ts';
 
@@ -25,6 +25,23 @@ export default defineConfig({
     },
   }),
   trailingSlash: 'always',
+  // Served from our own domain. Astro also builds a matched fallback, so text doesn't jump when they load.
+  fonts: [
+    {
+      provider: fontProviders.local(),
+      name: 'Bricolage Grotesque',
+      cssVariable: '--font-display',
+      fallbacks: ['Arial', 'sans-serif'],
+      options: { variants: [{ src: ['./src/assets/fonts/bricolage-grotesque.woff2'], weight: '500 800', style: 'normal' }] },
+    },
+    {
+      provider: fontProviders.local(),
+      name: 'Instrument Sans',
+      cssVariable: '--font-body',
+      fallbacks: ['Arial', 'sans-serif'],
+      options: { variants: [{ src: ['./src/assets/fonts/instrument-sans.woff2'], weight: '400 700', style: 'normal' }] },
+    },
+  ],
   /*
     Astro's origin check blocks cross-site form-encoded and body-less POST,
     PATCH and DELETE requests, which would also reject the AI agent: it calls

@@ -18,45 +18,24 @@ export default {
   content: ['./src/**/*.{astro,html,js,jsx,md,mdx,svelte,ts,tsx,vue}'],
   theme: {
     extend: {
+      /*
+        White page, near-black text, one green for links and buttons. Colour comes
+        from the rooms, see src/lib/walls.ts. The names are kept from the earlier
+        palette because pages use them as utilities (text-ink-60, bg-sand, …).
+      */
       colors: {
-        paper: '#FBF8F4',
-        sand: '#F4EEE6',
-        rule: '#E5DCD0',
-        ink: {
-          DEFAULT: '#1F1B17',
-          80: '#332D26',
-          60: '#4A423A',
-          /*
-            40 and 20 carry the small uppercase meta type — dates, kickers,
-            bylines. At the old values that text sat near 3:1 against paper,
-            which is under AA for anything this size. Both are darkened just
-            enough to clear 4.5:1 without losing the recessive feel.
-          */
-          40: '#736758',
-          20: '#9C907F',
-        },
-        clay: {
-          DEFAULT: '#B05B38',
-          deep: '#8F4728',
-          soft: '#F1E2DA',
-        },
-        sage: {
-          DEFAULT: '#7C8A72',
-          soft: '#E8EBE3',
-        },
+        paper: '#ffffff',
+        sand: '#f4f4f1',
+        rule: '#dfe0da',
+        ink: { DEFAULT: '#1b1d1a', 80: '#2b2e29', 60: '#474b45', 40: '#5d625b', 20: '#8b9088' },
+        clay: { DEFAULT: '#1f5c45', deep: '#174635', soft: '#e3ede6' },
+        sage: { DEFAULT: '#7c8a72', soft: '#e8ebe3' },
       },
       fontFamily: {
-        display: ['"Playfair Display"', 'Playfair Fallback', 'Georgia', 'Cambria', 'Times New Roman', 'serif'],
-        body: ['Inter', 'Inter Fallback', 'system-ui', '-apple-system', 'Segoe UI', 'Helvetica Neue', 'Arial', 'sans-serif'],
+        display: ['var(--font-display)'],
+        body: ['var(--font-body)'],
       },
-      /*
-        Optical sizing, done by hand.
-
-        Playfair is a high-contrast didone: it wants to be drawn tight at
-        poster sizes and left alone at text sizes. A single blanket tracking
-        value flatters one end and cramps the other, so each step carries its
-        own — negative at the top, neutral by the time it reaches a card title.
-      */
+      /* Large type is set tighter than small type. */
       fontSize: {
         eyebrow: ['0.6875rem', { lineHeight: '1', letterSpacing: '0.16em' }],
         'display-1': [fluid(2.25, 3.75), { lineHeight: '1.04', letterSpacing: '-0.028em' }],
@@ -75,14 +54,12 @@ export default {
         display: '-0.02em',
       },
       /*
-        Elevation in this palette is warm. Tailwind's default shadows are
-        mixed from a blue-black, which reads as a grey bruise over paper this
-        warm — these are mixed from the ink instead.
+        Mixed from the ink colour rather than Tailwind's blue-black.
       */
       boxShadow: {
-        raise: '0 1px 2px rgb(31 27 23 / 0.04), 0 4px 12px -4px rgb(31 27 23 / 0.08)',
-        panel: '0 2px 4px rgb(31 27 23 / 0.04), 0 12px 32px -12px rgb(31 27 23 / 0.16)',
-        masthead: '0 1px 0 rgb(31 27 23 / 0.06), 0 8px 24px -16px rgb(31 27 23 / 0.24)',
+        raise: '0 1px 2px rgb(27 29 26 / 0.04), 0 4px 12px -4px rgb(27 29 26 / 0.08)',
+        panel: '0 2px 4px rgb(27 29 26 / 0.04), 0 12px 32px -12px rgb(27 29 26 / 0.16)',
+        masthead: '0 1px 0 rgb(27 29 26 / 0.06), 0 8px 24px -16px rgb(27 29 26 / 0.24)',
       },
       transitionDuration: {
         250: '250ms',

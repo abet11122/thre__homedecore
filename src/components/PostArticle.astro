@@ -1,0 +1,96 @@
+---
+import { articleBlocks, inline, type Photo } from '../lib/article';
+import { imageSrcset, imageUrl } from '../lib/images';
+
+/** Headings, text, lists and photos. Photos that follow each other share rows. */
+interface Props {
+  content: string | null;
+  /** Used to describe photos that have no description of their own. */
+  title: string;
+}
+
+const { content, title } = Astro.props;
+// The cover is photo 0 in the viewer, so the article's photos start at 1.
+let number = 0;
+const blocks = articleBlocks(content).map((block) =>
+  block.type === 'photos' ? { ...block, rows: rows(block.photos.map((photo) => ({ ...photo, index: ++number }))) } : block
+);
+
+const ratio = (photo: Photo) => (photo.width && photo.height ? photo.width / photo.height : 2 / 3);
+
+/** Pairs, with a row of three at the end when the number is odd. A single photo stands alone. */
+function rows<T>(photos: T[]): T[][] {
+  const out: T[][] = [];
+  let rest = photos;
+  while (rest.length > 0) {
+    const take = rest.length === 3 ? 3 : 2;
+    out.push(rest.slice(0, take));
+    rest = rest.slice(take);
+  }
+  return out;
+}
+---
+
+<div class="post-article">
+  {blocks.map((block) => {
+    if (block.type === 'heading') return block.level === 2 ? <h2>{block.text}</h2> : <h3>{block.text}</h3>;
+    if (block.type === 'photos') {
+      return (
+        <div class="photo-rows">
+          {block.rows.map((row) => (
+            <div class:list={['photo-row', { 'is-single': row.length === 1, 'is-tall': row.length === 1 && ratio(row[0]) < 1 }]}>
+              {row.map((photo) => (
+                <button type="button" class="photo" style={`--ratio:${ratio(photo).toFixed(4)}`} data-view={photo.index} aria-label={`Enlarge photo: ${photo.alt || title}`}>
+                  <img
+                    src={imageUrl(photo.url, 960)}
+                    srcset={imageSrcset(photo.url)}
+                    sizes={row.length === 1 ? '(min-width: 1020px) 680px, 92vw' : `(min-width: 1020px) ${Math.round(680 / row.length)}px, ${Math.round(92 / row.length)}vw`}
+                    alt={photo.alt || `${title}, photo ${photo.index + 1}`}
+                    width={photo.width ?? undefined}
+                    height={photo.height ?? undefined}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </button>
+              ))}
+            </div>
+          ))}
+        </div>
+      );
+    }
+    const line = (text: string) => inline(text).map((part) =>
+      part.href ? <a href={part.href} rel={part.href.startsWith('/') ? undefined : 'nofollow noopener'}>{part.text}</a>
+        : part.bold ? <strong>{part.text}</strong>
+        : part.text
+    );
+    if (block.type === 'paragraph') return <p>{line(block.text)}</p>;
+    return block.ordered ? <ol>{block.items.map((item) => <li>{line(item)}</li>)}</ol> : <ul>{block.items.map((item) => <li>{line(item)}</li>)}</ul>;
+  })}
+</div>
+
+<style>
+  .post-article { max-width: 680px; color: var(--ink); font-size: clamp(17px, 1.35vw, 19px); line-height: 1.65; }
+  .post-article > * + * { margin-top: 1.15em; }
+  .post-article h2 { margin-top: 1.9em; font-size: clamp(26px, 2.6vw, 34px); line-height: 1.12; }
+  .post-article h3 { margin-top: 1.7em; font-size: 21px; line-height: 1.25; letter-spacing: -.015em; }
+  .post-article :is(h2, h3) + * { margin-top: .6em; }
+  .post-article > :first-child { margin-top: 0; }
+  .post-article a { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+  .post-article a:hover { color: var(--accent); }
+  .post-article strong { font-weight: 650; }
+  .post-article ul, .post-article ol { padding-left: 1.3em; }
+  .post-article ul { list-style: disc; }
+  .post-article ol { list-style: decimal; }
+  .post-article li { padding-left: .25em; }
+  .post-article li + li { margin-top: .45em; }
+  .post-article li::marker { color: var(--muted); }
+
+  .photo-rows { display: grid; gap: 10px; margin-block: 2em; }
+  .post-article .photo-rows + * { margin-top: 0; }
+  .photo-row { display: flex; gap: 10px; }
+  /* Widths follow each photo's shape, so a row lines up without cropping anything. */
+  .photo { flex: var(--ratio) 1 0; min-width: 0; overflow: hidden; border-radius: var(--radius); background: var(--mist); aspect-ratio: var(--ratio); cursor: zoom-in; }
+  .photo img { width: 100%; height: 100%; object-fit: cover; transition: transform 900ms var(--out); }
+  .photo:hover img { transform: scale(1.02); }
+  .is-tall .photo { flex: 0 1 460px; }
+</style>

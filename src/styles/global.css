@@ -3,36 +3,8 @@
 @tailwind utilities;
 
 /* ------------------------------------------------------------------
-   Fallback font metrics
-
-   Between first paint and the webfont arriving, the page is set in the
-   fallback. If that fallback sets at a different width, the whole column
-   reflows the moment the real face lands — a layout shift on every cold
-   visit. Overriding the fallback's metrics to match makes the swap
-   invisible instead.
-------------------------------------------------------------------- */
-@font-face {
-  font-family: 'Inter Fallback';
-  src: local('Arial');
-  size-adjust: 107.12%;
-  ascent-override: 90.2%;
-  descent-override: 22.48%;
-  line-gap-override: 0%;
-}
-
-@font-face {
-  font-family: 'Playfair Fallback';
-  src: local('Georgia');
-  size-adjust: 104%;
-  ascent-override: 104%;
-  descent-override: 25%;
-  line-gap-override: 0%;
-}
-
-/* ------------------------------------------------------------------
    Base
-   Fonts are loaded from <head> in Layout.astro with font-display:swap
-   so text paints immediately and never shifts the layout.
+   Fonts are set up in astro.config.mjs and loaded in the layouts.
 ------------------------------------------------------------------- */
 @layer base {
   :root {
@@ -44,7 +16,6 @@
       initial value, which is to say: no motion at all, and no error.
     */
     --ease: cubic-bezier(0.2, 0, 0.2, 1);
-    --paper-glow: rgb(255 255 255 / 0.58);
   }
 
   html {
@@ -70,7 +41,6 @@
     line-height: 1.6;
     font-feature-settings: 'kern' 1, 'liga' 1;
     -moz-osx-font-smoothing: grayscale;
-    background-image: radial-gradient(circle at 50% -10%, var(--paper-glow), transparent 40rem);
   }
 
   /*
@@ -83,11 +53,9 @@
   h3,
   h4 {
     @apply font-display text-ink;
-    font-weight: 600;
-    letter-spacing: -0.014em;
+    font-weight: 700;
+    letter-spacing: -0.02em;
     text-wrap: balance;
-    /* Old-style figures and proper ligatures in display type */
-    font-feature-settings: 'kern' 1, 'liga' 1, 'dlig' 1;
   }
 
   p {
@@ -102,20 +70,16 @@
   }
 
   ::selection {
-    background: #f1e2da;
-    color: #1f1b17;
+    background: var(--wall);
+    color: var(--on-wall);
   }
 
-  /*
-    The ring needs to survive being drawn over the ink footer and the ink
-    newsletter panel as well as over paper, so it carries a paper-coloured
-    shadow immediately outside the clay stroke.
-  */
+  /* Ink with a white gap, so it shows on white, on photos and on every wall colour. */
   :focus-visible {
-    outline: 2px solid #b05b38;
+    outline: 2px solid var(--ink);
     outline-offset: 3px;
-    border-radius: 1px;
-    box-shadow: 0 0 0 5px rgb(251 248 244 / 0.85);
+    border-radius: 2px;
+    box-shadow: 0 0 0 3px #fff;
   }
 
   hr {
@@ -232,7 +196,7 @@
   /* A tinted halo rather than a second border, so the field doesn't jump. */
   .field:focus {
     @apply border-clay outline-none;
-    box-shadow: 0 0 0 3px rgb(176 91 56 / 0.12);
+    box-shadow: 0 0 0 3px rgb(31 92 69 / 0.12);
   }
 
   /* Image frame: reserves the aspect ratio so nothing shifts on load */
@@ -244,7 +208,7 @@
   .frame::after {
     content: '';
     @apply pointer-events-none absolute inset-0;
-    box-shadow: inset 0 0 0 1px rgb(31 27 23 / 0.07);
+    box-shadow: inset 0 0 0 1px rgb(27 29 26 / 0.07);
   }
 
   .frame img {
@@ -263,7 +227,7 @@
   .frame::before {
     content: '';
     @apply pointer-events-none absolute inset-0 z-10;
-    background: rgb(176 91 56 / 0.1);
+    background: rgb(31 92 69 / 0.1);
     opacity: 0;
     transition: opacity 400ms var(--ease);
   }
@@ -300,9 +264,9 @@
     @apply pointer-events-none absolute inset-0;
     background: linear-gradient(
       to top,
-      rgb(31 27 23 / 0.78) 0%,
-      rgb(31 27 23 / 0.46) 26%,
-      rgb(31 27 23 / 0.14) 58%,
+      rgb(27 29 26 / 0.78) 0%,
+      rgb(27 29 26 / 0.46) 26%,
+      rgb(27 29 26 / 0.14) 58%,
       transparent 100%
     );
   }
@@ -375,7 +339,7 @@
   }
 
   .lead-image-wrap .frame {
-    box-shadow: 0 18px 45px -28px rgb(31 27 23 / 0.5);
+    box-shadow: 0 18px 45px -28px rgb(27 29 26 / 0.5);
   }
 
   .hero-copy {
@@ -449,39 +413,10 @@
   margin-top: 0.85rem;
 }
 
-/*
-  Drop cap on the opening paragraph.
-
-  Sized in em off the body copy rather than in rem, so it stays the same
-  three lines deep at every step of the fluid article scale instead of
-  drifting out of the paragraph as the text grows.
-*/
-.article > p:first-of-type::first-letter {
-  @apply font-display text-ink;
-  float: left;
-  font-size: 3.45em;
-  line-height: 0.82;
-  padding-right: 0.06em;
-  padding-top: 0.02em;
-  margin-right: 0.06em;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-
-/* Utility pages don't get a drop cap */
-.article.no-dropcap > p:first-of-type::first-letter {
-  float: none;
-  font-size: inherit;
-  line-height: inherit;
-  padding: 0;
-  font-weight: inherit;
-  font-family: inherit;
-}
-
 .article a {
   @apply text-ink;
   text-decoration: underline;
-  text-decoration-color: #b05b38;
+  text-decoration-color: var(--accent);
   text-underline-offset: 3px;
   text-decoration-thickness: 1px;
 }
@@ -516,7 +451,7 @@
   top: 0.7em;
   width: 6px;
   height: 1px;
-  background: #b05b38;
+  background: var(--accent);
 }
 
 .article ol {
@@ -821,10 +756,10 @@
 
     @keyframes masthead-lift {
       from {
-        box-shadow: 0 0 0 0 rgb(31 27 23 / 0);
+        box-shadow: 0 0 0 0 rgb(27 29 26 / 0);
       }
       to {
-        box-shadow: 0 1px 0 rgb(31 27 23 / 0.06), 0 8px 24px -16px rgb(31 27 23 / 0.24);
+        box-shadow: 0 1px 0 rgb(27 29 26 / 0.06), 0 8px 24px -16px rgb(27 29 26 / 0.24);
       }
     }
   }
@@ -889,14 +824,6 @@
     content: ' (' attr(href) ')';
     font-size: 0.8em;
     word-break: break-all;
-  }
-
-  .article > p:first-of-type::first-letter {
-    float: none;
-    font-size: inherit;
-    line-height: inherit;
-    padding: 0;
-    margin: 0;
   }
 }
 

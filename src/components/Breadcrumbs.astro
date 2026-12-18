@@ -26,19 +26,16 @@ const schema = {
 };
 ---
 
-<nav aria-label="Breadcrumb">
-  <ol class="flex flex-wrap items-center gap-2 text-xs uppercase tracking-[0.1em] text-ink-40">
-    {items.map((item, i) => (
-      <li class="flex items-center gap-2">
-        {item.href ? (
-          <a href={item.href} class="transition-colors hover:text-clay">{item.label}</a>
-        ) : (
-          <span class="text-ink-60">{item.label}</span>
-        )}
-        {i < items.length - 1 && <span aria-hidden="true" class="text-ink-20">/</span>}
-      </li>
-    ))}
-  </ol>
+{/* The page you are on is named by its heading, so only the way back is shown. */}
+<nav class="crumbs" aria-label="Breadcrumb">
+  <ol>{items.filter((item) => item.href).map((item) => <li><a href={item.href}>{item.label}</a></li>)}</ol>
 </nav>
 
 <script type="application/ld+json" set:html={serializeJsonLd(schema)} />
+
+<style>
+  .crumbs ol { display: flex; flex-wrap: wrap; align-items: center; font-size: 15px; }
+  .crumbs li + li::before { content: '/'; margin-inline: 10px; opacity: .6; }
+  .crumbs a { display: inline-flex; min-height: 40px; align-items: center; color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+  .crumbs a:hover { text-decoration-thickness: 2px; }
+</style>
